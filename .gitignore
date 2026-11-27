@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.local
+.env.*.local
+scripts/.env
+plugin/ruralidad-solicitud/assets/*.js
+plugin/ruralidad-solicitud/assets/*.css
+plugin/ruralidad-solicitud/assets/*.map
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,25 @@
+{
+  "name": "ruralidad",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Proyecto frontend independiente de Constancias de Ruralidad (Plugin WordPress + Web de Analista)",
+  "workspaces": [
+    "shared",
+    "plugin/frontend",
+    "web-analista"
+  ],
+  "scripts": {
+    "dev:plugin": "npm --workspace=@ruralidad/plugin-frontend run dev",
+    "dev:analista": "npm --workspace=@ruralidad/web-analista run dev",
+    "build:shared": "npm --workspace=@ruralidad/shared run build",
+    "build:plugin": "npm run build:shared && npm --workspace=@ruralidad/plugin-frontend run build",
+    "build:analista": "npm run build:shared && npm --workspace=@ruralidad/web-analista run build",
+    "build": "npm run build:shared && npm --workspace=@ruralidad/plugin-frontend run build && npm --workspace=@ruralidad/web-analista run build",
+    "package:plugin": "npm run build:plugin && node scripts/package-plugin.mjs",
+    "setup:form": "node scripts/setup-form.mjs",
+    "test:shared": "npm --workspace=@ruralidad/shared run test",
+    "test:plugin": "npm --workspace=@ruralidad/plugin-frontend run test",
+    "test:analista": "npm --workspace=@ruralidad/web-analista run test",
+    "test": "npm run test:shared && npm run test:plugin && npm run test:analista"
+  }
+}

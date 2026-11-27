@@ -1,0 +1,142 @@
+/*
+ * Tokens semánticos — Registro de Ruralidad INE ("Archivo Editorial")
+ * Paridad 1:1 con gestor-multimedia: Modo Claro ("Papel y Caliza") y Modo Oscuro ("Obsidiana Cálida")
+ * activados mediante `[data-theme="light" | "dark"]` en `<html>`.
+ */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* Superficies (Papel y Caliza) */
+  --ledger-canvas: #f7f6f3;
+  --ledger-paper: #ffffff;
+  --ledger-surface-elevated: #ffffff;
+  --ledger-surface-soft: #f2f0eb;
+  --ledger-surface-inset: #efede8;
+  --ledger-overlay: rgba(22, 22, 20, 0.42);
+
+  /* Tinta (4 niveles de jerarquía) */
+  --ledger-ink: #161614;
+  --ledger-ink-secondary: #57554f;
+  --ledger-ink-tertiary: #66635b;
+  --ledger-ink-muted: #b0aca3;
+
+  /* Bordes y Hairlines */
+  --ledger-border: rgba(22, 22, 20, 0.09);
+  --ledger-border-soft: rgba(22, 22, 20, 0.055);
+  --ledger-border-strong: rgba(22, 22, 20, 0.16);
+
+  /* Controles (inputs / selects / textareas) */
+  --control-bg: #efede8;
+  --control-bg-hover: #eae7e0;
+  --control-bg-focus: #ffffff;
+  --control-border: rgba(22, 22, 20, 0.13);
+
+  /* Acento institucional único (Índigo Tinta) */
+  --ine-cobalt: #2b4c7e;
+  --ine-cobalt-deep: #213c66;
+  --ine-cobalt-soft: rgba(43, 76, 126, 0.09);
+  --ine-cobalt-border: rgba(43, 76, 126, 0.28);
+  --ine-cobalt-ring: rgba(43, 76, 126, 0.24);
+  --accent-on-solid: #ffffff;
+
+  /* Semánticos de estado */
+  --rural-emerald: #1e7a4c;
+  --rural-emerald-deep: #17623c;
+  --rural-emerald-soft: rgba(30, 122, 76, 0.1);
+  --rural-emerald-border: rgba(30, 122, 76, 0.24);
+  --status-ok-on-solid: #ffffff;
+
+  --pending-amber: #945510;
+  --pending-amber-soft: rgba(148, 85, 16, 0.1);
+  --pending-amber-border: rgba(148, 85, 16, 0.26);
+
+  --reject-crimson: #b93838;
+  --reject-crimson-deep: #992c2c;
+  --reject-crimson-soft: rgba(185, 56, 56, 0.1);
+  --reject-crimson-border: rgba(185, 56, 56, 0.26);
+  --status-danger-on-solid: #ffffff;
+
+  /* Tipografía */
+  --ui-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --oficio-font: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radios concéntricos */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* Elevación */
+  --shadow-paper: 0 0 0 1px rgba(22, 22, 20, 0.07), 0 1px 2px rgba(22, 22, 20, 0.04);
+  --shadow-dialog: 0 0 0 1px rgba(22, 22, 20, 0.1), 0 20px 48px -12px rgba(22, 22, 20, 0.22);
+
+  /* Movimiento */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-press: 120ms;
+
+  /* Scrollbar */
+  --scrollbar-thumb: rgba(22, 22, 20, 0.18);
+  --scrollbar-thumb-hover: rgba(22, 22, 20, 0.32);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Superficies (Obsidiana Cálida — saltos silenciosos de luminosidad) */
+  --ledger-canvas: #121210;
+  --ledger-paper: #1a1a17;
+  --ledger-surface-elevated: #22221e;
+  --ledger-surface-soft: #22221e;
+  --ledger-surface-inset: #0d0d0b;
+  --ledger-overlay: rgba(5, 5, 4, 0.72);
+
+  /* Tinta (4 niveles invertidos) */
+  --ledger-ink: #f2f0eb;
+  --ledger-ink-secondary: #a8a49b;
+  --ledger-ink-tertiary: #949087;
+  --ledger-ink-muted: #5a5750;
+
+  /* Bordes y Hairlines */
+  --ledger-border: rgba(242, 240, 235, 0.09);
+  --ledger-border-soft: rgba(242, 240, 235, 0.055);
+  --ledger-border-strong: rgba(242, 240, 235, 0.16);
+
+  /* Controles (hundidos sobre el lienzo) */
+  --control-bg: #0d0d0b;
+  --control-bg-hover: #141411;
+  --control-bg-focus: #161613;
+  --control-border: rgba(242, 240, 235, 0.12);
+
+  /* Acento único desaturado para oscuro */
+  --ine-cobalt: #6e9ae6;
+  --ine-cobalt-deep: #8bb0ee;
+  --ine-cobalt-soft: rgba(110, 154, 230, 0.14);
+  --ine-cobalt-border: rgba(110, 154, 230, 0.34);
+  --ine-cobalt-ring: rgba(110, 154, 230, 0.3);
+  --accent-on-solid: #0e1522;
+
+  /* Semánticos de estado (desaturados para oscuro) */
+  --rural-emerald: #4cc38a;
+  --rural-emerald-deep: #6fd3a2;
+  --rural-emerald-soft: rgba(76, 195, 138, 0.12);
+  --rural-emerald-border: rgba(76, 195, 138, 0.28);
+  --status-ok-on-solid: #0b1c14;
+
+  --pending-amber: #e5a94c;
+  --pending-amber-soft: rgba(229, 169, 76, 0.12);
+  --pending-amber-border: rgba(229, 169, 76, 0.28);
+
+  --reject-crimson: #e67676;
+  --reject-crimson-deep: #ef9191;
+  --reject-crimson-soft: rgba(230, 118, 118, 0.12);
+  --reject-crimson-border: rgba(230, 118, 118, 0.28);
+  --status-danger-on-solid: #1e0b0b;
+
+  /* Elevación (anillos limpios en oscuro) */
+  --shadow-paper: 0 0 0 1px rgba(242, 240, 235, 0.08);
+  --shadow-dialog: 0 0 0 1px rgba(242, 240, 235, 0.12), 0 24px 56px rgba(0, 0, 0, 0.64);
+
+  /* Scrollbar */
+  --scrollbar-thumb: rgba(242, 240, 235, 0.16);
+  --scrollbar-thumb-hover: rgba(242, 240, 235, 0.28);
+}

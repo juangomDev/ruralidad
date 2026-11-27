@@ -1,0 +1,330 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { ArrowLeft, CheckCircle2, Lock, XCircle } from 'lucide-react';
+import {
+  computeNextOficioNumber,
+  isDuplicateOficio,
+  resolveDefaultOficioStateCode,
+  validatePeriodosResolution,
+  validateRejectionReason,
+  type FieldErrorMap,
+  type OficioRowLike,
+  type PeriodoResolucion,
+  type PeriodoResolucionDraft,
+} from '@ruralidad/shared';
+import { CopyButton } from '../../components/CopyButton';
+import { StatusBadge } from '../../components/StatusBadge';
+import { useToast } from '../../context/ToastContext';
+import {
+  useDptStates,
+  useEntryDetail,
+  useResolveEntryMutation,
+  useRuralidadForm,
+} from '../../queries/useRuralidadQueries';
+import { ApiError } from '../../services/apiClient';
+import { ruralidadApi } from '../../services/ruralidadApi';
+import { ApplicantCard } from './ApplicantCard';
+import { PeriodsReviewTable } from './PeriodsReviewTable';
+import { ApproveConfirmModal, RejectConfirmModal } from './ResolveConfirmModals';
+import styles from './EntryDetailPage.module.css';
+
+export function EntryDetailPage() {
+  const { entryId = '' } = useParams();
+  const { pushToast } = useToast();
+
+  const formQuery = useRuralidadForm(true);
+  const entryQuery = useEntryDetail(entryId);
+  const dptStatesQuery = useDptStates();
+  const resolveMutation = useResolveEntryMutation(entryId);
+
+  const [drafts, setDrafts] = useState<PeriodoResolucionDraft[]>([]);
+  const [rowErrors, setRowErrors] = useState<Array<FieldErrorMap<'es_rural' | 'poblacion' | 'censo'>>>([]);
+  const [observaciones, setObservaciones] = useState('');
+  const [obsError, setObsError] = useState<string | null>(null);
+
+  const [approveModalOpen, setApproveModalOpen] = useState(false);
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [validatedValues, setValidatedValues] = useState<PeriodoResolucion[]>([]);
+
+  const [loadingOficio, setLoadingOficio] = useState(false);
+  const [existingOficios, setExistingOficios] = useState<OficioRowLike[]>([]);
+  const [oficioStateCode, setOficioStateCode] = useState('01');
+  const [oficioNumber, setOficioNumber] = useState('');
+
+  const entry = entryQuery.data;
+  const mergedPeriodos = entry?.mergedPayload?.periodos ?? entry?.entryPayload?.periodos ?? [];
+
+  useEffect(() => {
+    if (!entry) return;
+    const basePeriodos = entry.entryPayload?.periodos ?? [];
+    setDrafts(
+      basePeriodos.map(() => ({
+        es_rural: null,
+        poblacion: '',
+        censo: '2011',
+      }))
+    );
+    setRowErrors([]);
+    setObservaciones(entry.resolutionPayload?.observaciones ?? '');
+    setObsError(null);
+  }, [entry?.id, entry?.status]);
+
+  if (entryQuery.isLoading) {
+    return <div style={{ padding: 48, textAlign: 'center', color: 'var(--ledger-ink-tertiary)' }}>Cargando detalle de la solicitud...</div>;
+  }
+
+  if (entryQuery.isError || !entry) {
+    return (
+      <div className={styles.card}>
+        <p style={{ color: 'var(--reject-crimson)', marginBottom: 12 }}>
+          {entryQuery.error instanceof Error ? entryQuery.error.message : 'No se pudo cargar la solicitud.'}
+        </p>
+        <Link to="/" className={styles.backLink}>
+          <ArrowLeft size={16} />
+          <span>Volver a la bandeja</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const isPending = entry.status === 'NEW';
+  const linkedShortCode = formQuery.data?.linkedTable?.shortCode;
+
+  const handleDraftChange = <K extends keyof PeriodoResolucionDraft>(
+    idx: number,
+    field: K,
+    value: PeriodoResolucionDraft[K]
+  ) => {
+    setDrafts((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
+    setRowErrors((prev) =>
+      prev.map((err, i) => (i === idx ? { ...err, [field]: undefined } : err))
+    );
+  };
+
+  const openApproveModal = async () => {
+    setObsError(null);
+    const check = validatePeriodosResolution(drafts);
+    setRowErrors(check.rowErrors);
+    if (!check.valid) {
+      pushToast('Complete Es Rural, Población y Censo en todos los períodos antes de aprobar.', 'error');
+      return;
+    }
+    setValidatedValues(check.values);
+
+    const defaultCode = resolveDefaultOficioStateCode(entry.entryPayload, dptStatesQuery.data);
+    setOficioStateCode(defaultCode);
+    setApproveModalOpen(true);
+    setLoadingOficio(true);
+
+    try {
+      const rows = linkedShortCode ? await ruralidadApi.fetchValidOficios(linkedShortCode) : [];
+      setExistingOficios(rows);
+      setOficioNumber(computeNextOficioNumber(defaultCode, rows));
+    } catch {
+      setExistingOficios([]);
+      setOficioNumber(computeNextOficioNumber(defaultCode, []));
+    } finally {
+      setLoadingOficio(false);
+    }
+  };
+
+  const handleStateCodeChange = (nextCode: string) => {
+    setOficioStateCode(nextCode);
+    setOficioNumber(computeNextOficioNumber(nextCode, existingOficios));
+  };
+
+  const executeResolve = async (status: 'VALID' | 'INVALID') => {
+    try {
+      let finalOficio: string | null = null;
+      if (status === 'VALID') {
+        finalOficio = oficioNumber.trim();
+        if (linkedShortCode && !isDuplicateOficio(finalOficio, existingOficios)) {
+          // Revalidación rápida antes de sellar para minimizar colisiones concurrentes
+          const latestRows = await ruralidadApi.fetchValidOficios(linkedShortCode).catch(() => existingOficios);
+          if (isDuplicateOficio(finalOficio, latestRows)) {
+            finalOficio = computeNextOficioNumber(oficioStateCode, latestRows);
+            setOficioNumber(finalOficio);
+          }
+        }
+      }
+
+      await resolveMutation.mutateAsync({
+        status,
+        resolutionPayload: {
+          numero_oficio: finalOficio,
+          observaciones: observaciones.trim(),
+          periodos: status === 'VALID' ? validatedValues : [],
+        },
+      });
+
+      setApproveModalOpen(false);
+      setRejectModalOpen(false);
+      pushToast(
+        status === 'VALID'
+          ? `Solicitud aprobada y sellada con N° de Oficio ${finalOficio}.`
+          : 'Solicitud marcada como descartada (INVALID).',
+        'success'
+      );
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 409) {
+        setApproveModalOpen(false);
+        setRejectModalOpen(false);
+        pushToast('Esta solicitud ya fue sellada previamente por otro analista. Se actualizó la vista.', 'error');
+        void entryQuery.refetch();
+      } else {
+        pushToast(err instanceof Error ? err.message : 'No se pudo guardar la resolución.', 'error');
+      }
+    }
+  };
+
+  const openRejectModal = () => {
+    const errMsg = validateRejectionReason(observaciones);
+    setObsError(errMsg);
+    if (errMsg) return;
+    setRejectModalOpen(true);
+  };
+
+  return (
+    <div className={styles.stack}>
+      <div className={styles.backRow}>
+        <Link to="/" className={styles.backLink}>
+          <ArrowLeft size={16} />
+          <span>Volver a la bandeja</span>
+        </Link>
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <span className="mono" style={{ fontSize: 12, color: 'var(--ledger-ink-tertiary)' }}>
+            ID: {entry.id}
+          </span>
+          <StatusBadge status={entry.status} />
+        </div>
+      </div>
+
+      <ApplicantCard payload={entry.entryPayload} createdAt={entry.createdAt} />
+
+      <PeriodsReviewTable
+        periodos={mergedPeriodos}
+        editable={isPending}
+        drafts={drafts}
+        rowErrors={rowErrors}
+        onChangeDraft={handleDraftChange}
+      />
+
+      {isPending ? (
+        <div className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>
+              <Lock size={17} />
+              <span>Dictamen Definitivo (Write-Once)</span>
+            </h2>
+          </div>
+
+          <div>
+            <label htmlFor="detail_observaciones" className={styles.metaLabel}>
+              Observaciones (opcional al aprobar · obligatorio al descartar)
+            </label>
+            <textarea
+              id="detail_observaciones"
+              className={styles.obsTextarea}
+              placeholder="Indique notas internas o el motivo exacto si la solicitud debe descartarse..."
+              value={observaciones}
+              onChange={(e) => {
+                setObservaciones(e.target.value);
+                if (obsError) setObsError(null);
+              }}
+            />
+            {obsError ? <span className={styles.cellError}>{obsError}</span> : null}
+          </div>
+
+          <div className={styles.decisionBar}>
+            <button type="button" className={`${styles.btn} ${styles.btnReject}`} onClick={openRejectModal}>
+              <XCircle size={16} />
+              <span>Descartar solicitud (INVALID)</span>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.btnApprove}`}
+              onClick={() => void openApproveModal()}
+            >
+              <CheckCircle2 size={16} />
+              <span>Aprobar y asignar oficio (VALID)</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>
+              <Lock size={17} />
+              <span>Registro Sellado (Inmutable)</span>
+            </h2>
+            <StatusBadge status={entry.status} />
+          </div>
+
+          <div className={styles.sealedBox}>
+            <div>
+              <span className={styles.metaLabel}>N° de Oficio</span>
+              <span className={`${styles.metaValue} mono`}>
+                {entry.resolutionPayload?.numero_oficio ? (
+                  <>
+                    <span>{entry.resolutionPayload.numero_oficio}</span>
+                    <CopyButton
+                      value={entry.resolutionPayload.numero_oficio}
+                      label="Copiar número de oficio"
+                    />
+                  </>
+                ) : (
+                  'Sin oficio (descartada)'
+                )}
+              </span>
+            </div>
+
+            <div>
+              <span className={styles.metaLabel}>Analista</span>
+              <span className={styles.metaValue}>{entry.resolvedBy?.username || '—'}</span>
+            </div>
+
+            <div>
+              <span className={styles.metaLabel}>Fecha de sellado</span>
+              <span className={`${styles.metaValue} tabular`}>
+                {entry.resolvedAt ? new Date(entry.resolvedAt).toLocaleString('es-VE') : '—'}
+              </span>
+            </div>
+
+            <div className={styles.spanFull}>
+              <span className={styles.metaLabel}>Observaciones registradas</span>
+              <span className={styles.metaValue}>
+                {entry.resolutionPayload?.observaciones || 'Sin observaciones.'}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ApproveConfirmModal
+        open={approveModalOpen}
+        loadingOficio={loadingOficio}
+        submitting={resolveMutation.isPending}
+        stateCode={oficioStateCode}
+        oficioNumber={oficioNumber}
+        duplicateWarning={isDuplicateOficio(oficioNumber, existingOficios)}
+        periodosCount={mergedPeriodos.length}
+        resolvedValues={validatedValues}
+        onChangeStateCode={handleStateCodeChange}
+        onChangeOficioNumber={setOficioNumber}
+        onClose={() => setApproveModalOpen(false)}
+        onConfirm={() => void executeResolve('VALID')}
+      />
+
+      <RejectConfirmModal
+        open={rejectModalOpen}
+        submitting={resolveMutation.isPending}
+        applicant={entry.entryPayload}
+        observaciones={observaciones.trim()}
+        onClose={() => setRejectModalOpen(false)}
+        onConfirm={() => void executeResolve('INVALID')}
+      />
+    </div>
+  );
+}

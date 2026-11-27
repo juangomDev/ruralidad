@@ -1,0 +1,277 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--ledger-canvas);
+  color: var(--ledger-ink);
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  min-height: 44px;
+}
+
+.themeBtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ledger-ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.themeBtn:hover {
+  background: var(--ledger-surface-soft);
+  color: var(--ledger-ink);
+  border-color: var(--ledger-border);
+}
+
+.themeBtn:active {
+  transform: scale(0.97);
+}
+
+.themeBtn:focus-visible {
+  outline: 2px solid var(--ine-cobalt);
+  outline-offset: 2px;
+}
+
+.center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 0 32px;
+}
+
+.card {
+  width: 100%;
+  max-width: 408px;
+  background: var(--ledger-paper);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-paper);
+  border-top: 3px solid var(--ine-cobalt);
+  padding: 32px 24px 24px;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.mark {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--ine-cobalt);
+  color: var(--accent-on-solid);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ledger-ink);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: var(--ledger-ink-tertiary);
+  margin-top: 2px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ledger-ink-secondary);
+}
+
+.input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--control-bg);
+  color: var(--ledger-ink);
+  outline: none;
+  transition: background-color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out),
+    box-shadow var(--duration-press) var(--ease-out);
+}
+
+.input:hover:not(:disabled):not(:focus) {
+  background: var(--control-bg-hover);
+}
+
+.input:focus {
+  background: var(--control-bg-focus);
+  border-color: var(--ine-cobalt);
+  box-shadow: 0 0 0 3px var(--ine-cobalt-ring);
+}
+
+.input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.passwordWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.passwordInput {
+  padding-right: 40px;
+}
+
+.passToggle {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ledger-ink-tertiary);
+  cursor: pointer;
+  transition: color var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) var(--ease-out);
+}
+
+.passToggle:hover:not(:disabled) {
+  color: var(--ledger-ink);
+  background: var(--ledger-surface-soft);
+}
+
+.passToggle:focus-visible {
+  outline: 2px solid var(--ine-cobalt);
+  outline-offset: 1px;
+}
+
+.rememberRow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 2px 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rememberRow::after {
+  content: '';
+  position: absolute;
+  inset: -6px -8px;
+}
+
+.rememberCheckbox {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--ine-cobalt);
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rememberTitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ledger-ink-secondary);
+  line-height: 1.2;
+  transition: color var(--duration-press) var(--ease-out);
+}
+
+.rememberRow:hover .rememberTitle {
+  color: var(--ledger-ink);
+}
+
+.errorBox {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--reject-crimson-soft);
+  color: var(--reject-crimson);
+  border: 1px solid var(--reject-crimson-border);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.submitBtn {
+  min-height: 42px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--ine-cobalt);
+  color: var(--accent-on-solid);
+  font-weight: 600;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  margin-top: 4px;
+  transition: background-color var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.submitBtn:hover:not(:disabled) {
+  background: var(--ine-cobalt-deep);
+}
+
+.submitBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.submitBtn:focus-visible {
+  outline: 2px solid var(--ine-cobalt);
+  outline-offset: 2px;
+}
+
+.submitBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .card {
+    padding: 24px 20px 20px;
+  }
+}

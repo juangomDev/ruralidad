@@ -1,0 +1,652 @@
+/* Estilos encapsulados dentro del Shadow DOM del plugin [ruralidad_solicitud] */
+:host {
+  all: initial;
+  display: block;
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: #0f172a;
+}
+
+.rur-host {
+  --rur-canvas: #ffffff;
+  --rur-surface-subtle: #f8fafc;
+  --rur-surface-inset: #f1f5f9;
+  --rur-ink: #0f172a;
+  --rur-ink-secondary: #334155;
+  --rur-ink-muted: #64748b;
+  --rur-ink-placeholder: #94a3b8;
+  --rur-border: rgba(15, 23, 42, 0.14);
+  --rur-border-soft: rgba(15, 23, 42, 0.08);
+  --rur-brand: #1d4ed8;
+  --rur-brand-bright: #2563eb;
+  --rur-brand-dark: #1e3a8a;
+  --rur-brand-soft: #eff6ff;
+  --rur-rural: #059669;
+  --rur-rural-hover: #047857;
+  --rur-rural-soft: #ecfdf5;
+  --rur-danger: #dc2626;
+  --rur-danger-soft: #fef2f2;
+  --rur-warn: #b45309;
+  --rur-warn-soft: #fffbeb;
+  --rur-radius-sm: 8px;
+  --rur-radius-md: 12px;
+  --rur-radius-lg: 14px;
+  --rur-shadow-card: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 8px 24px -6px rgba(15, 23, 42, 0.09);
+  --rur-shadow-cta: 0 6px 14px -4px rgba(29, 78, 216, 0.42);
+  --rur-ease: cubic-bezier(0.23, 1, 0.32, 1);
+
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.rur-host *,
+.rur-host *::before,
+.rur-host *::after {
+  box-sizing: border-box;
+}
+
+.rur-card {
+  background: var(--rur-canvas);
+  border-radius: var(--rur-radius-lg);
+  box-shadow: var(--rur-shadow-card);
+  overflow: hidden;
+  border-top: 3px solid var(--rur-brand-bright);
+}
+
+/* Stepper 2 pasos fiel a Capturas 1 y 2 */
+.rur-stepper {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--rur-surface-subtle);
+  border-bottom: 1px solid var(--rur-border-soft);
+}
+
+.rur-step {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rur-ink-muted);
+  border-bottom: 2px solid transparent;
+  cursor: default;
+  transition: color 180ms var(--rur-ease), background-color 180ms var(--rur-ease);
+}
+
+.rur-step.is-clickable {
+  cursor: pointer;
+}
+
+.rur-step.is-active {
+  background: var(--rur-canvas);
+  color: var(--rur-brand-dark);
+  border-bottom-color: var(--rur-brand-bright);
+}
+
+.rur-step.is-done {
+  color: #065f46;
+}
+
+.rur-step-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: #e2e8f0;
+  color: var(--rur-ink-muted);
+  flex-shrink: 0;
+}
+
+.rur-step.is-active .rur-step-badge {
+  background: var(--rur-brand-bright);
+  color: #ffffff;
+}
+
+.rur-step.is-done .rur-step-badge {
+  background: var(--rur-rural);
+  color: #ffffff;
+}
+
+/* Cuerpo interno */
+.rur-body {
+  padding: 32px 36px 28px;
+}
+
+.rur-section-head {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.rur-section-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--rur-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-wrap: balance;
+}
+
+.rur-section-title svg {
+  color: var(--rur-brand-dark);
+}
+
+.rur-section-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--rur-ink-muted);
+  text-wrap: pretty;
+}
+
+/* Grids de formulario */
+.rur-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 20px;
+}
+
+.rur-col-span-2 {
+  grid-column: 1 / -1;
+}
+
+.rur-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rur-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rur-ink-secondary);
+}
+
+.rur-req {
+  color: var(--rur-danger);
+  margin-left: 2px;
+}
+
+/* Inputs y selectores con icono interior */
+.rur-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rur-input-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--rur-ink-placeholder);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.rur-input,
+.rur-select,
+.rur-textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--rur-border);
+  border-radius: var(--rur-radius-sm);
+  background: var(--rur-canvas);
+  color: var(--rur-ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 150ms var(--rur-ease), box-shadow 150ms var(--rur-ease);
+}
+
+.rur-input.has-icon,
+.rur-select.has-icon {
+  padding-left: 36px;
+}
+
+.rur-textarea {
+  min-height: 92px;
+  resize: vertical;
+  padding: 10px 12px;
+}
+
+.rur-input::placeholder,
+.rur-textarea::placeholder {
+  color: var(--rur-ink-placeholder);
+}
+
+.rur-select:disabled,
+.rur-input:disabled {
+  background: var(--rur-surface-inset);
+  color: var(--rur-ink-muted);
+  cursor: not-allowed;
+}
+
+.rur-input:focus,
+.rur-select:focus,
+.rur-textarea:focus {
+  border-color: var(--rur-brand-bright);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.rur-field.has-error .rur-input,
+.rur-field.has-error .rur-select,
+.rur-field.has-error .rur-textarea,
+.rur-field.has-error .rur-combo {
+  border-color: var(--rur-danger);
+}
+
+.rur-error-text {
+  font-size: 12px;
+  color: var(--rur-danger);
+  font-weight: 500;
+}
+
+/* Input compuesto (Cédula V-/E- y Teléfono 0412/...) */
+.rur-combo {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--rur-border);
+  border-radius: var(--rur-radius-sm);
+  background: var(--rur-canvas);
+  overflow: hidden;
+  transition: border-color 150ms var(--rur-ease), box-shadow 150ms var(--rur-ease);
+}
+
+.rur-combo:focus-within {
+  border-color: var(--rur-brand-bright);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.rur-combo-prefix {
+  min-height: 40px;
+  border: none;
+  border-right: 1px solid var(--rur-border-soft);
+  background: var(--rur-surface-subtle);
+  color: var(--rur-ink);
+  font: inherit;
+  font-weight: 600;
+  padding: 0 10px 0 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.rur-combo-input-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.rur-combo-input {
+  width: 100%;
+  min-height: 40px;
+  border: none;
+  padding: 8px 12px;
+  background: transparent;
+  color: var(--rur-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.rur-combo-input.has-icon {
+  padding-left: 36px;
+}
+
+/* Panel subformulario Paso 2 */
+.rur-subform {
+  border: 1.5px dashed rgba(15, 23, 42, 0.16);
+  background: var(--rur-surface-subtle);
+  border-radius: var(--rur-radius-md);
+  padding: 20px 22px 22px;
+  margin-bottom: 24px;
+}
+
+.rur-subform-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.rur-subform-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--rur-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Tabla de períodos */
+.rur-table-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rur-table-heading {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--rur-ink);
+}
+
+.rur-pill {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--rur-brand);
+  background: var(--rur-brand-soft);
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.rur-table-wrap {
+  border: 1px solid var(--rur-border);
+  border-radius: var(--rur-radius-sm);
+  overflow-x: auto;
+  background: var(--rur-canvas);
+}
+
+.rur-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 720px;
+}
+
+.rur-table th {
+  background: var(--rur-surface-subtle);
+  color: var(--rur-ink-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--rur-border-soft);
+  white-space: nowrap;
+}
+
+.rur-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--rur-border-soft);
+  color: var(--rur-ink);
+  vertical-align: middle;
+}
+
+.rur-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.rur-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rur-empty-state {
+  text-align: center;
+  padding: 36px 20px;
+  color: var(--rur-ink-muted);
+}
+
+.rur-empty-state svg {
+  color: var(--rur-ink-placeholder);
+  margin-bottom: 8px;
+}
+
+.rur-empty-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--rur-ink-secondary);
+}
+
+.rur-empty-sub {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+/* Botones */
+.rur-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  min-height: 42px;
+  padding: 9px 20px;
+  border-radius: var(--rur-radius-sm);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 140ms var(--rur-ease), background-color 150ms var(--rur-ease), opacity 150ms var(--rur-ease);
+}
+
+.rur-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.rur-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rur-btn-primary {
+  background: linear-gradient(135deg, var(--rur-brand-dark) 0%, var(--rur-brand-bright) 100%);
+  color: #ffffff;
+  box-shadow: var(--rur-shadow-cta);
+}
+
+.rur-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.rur-btn-rural {
+  background: var(--rur-rural);
+  color: #ffffff;
+  min-height: 38px;
+  padding: 7px 16px;
+  font-size: 13.5px;
+}
+
+.rur-btn-rural:hover:not(:disabled) {
+  background: var(--rur-rural-hover);
+}
+
+.rur-btn-secondary {
+  background: var(--rur-surface-subtle);
+  color: var(--rur-ink-secondary);
+  border-color: var(--rur-border);
+}
+
+.rur-btn-secondary:hover:not(:disabled) {
+  background: var(--rur-surface-inset);
+}
+
+.rur-btn-inline-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--rur-brand);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.rur-row-actions {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.rur-icon-btn {
+  appearance: none;
+  border: 1px solid var(--rur-border-soft);
+  background: var(--rur-canvas);
+  color: var(--rur-ink-secondary);
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms var(--rur-ease), color 140ms var(--rur-ease);
+}
+
+.rur-icon-btn:hover {
+  background: var(--rur-surface-inset);
+  color: var(--rur-ink);
+}
+
+.rur-icon-btn.is-danger:hover {
+  background: var(--rur-danger-soft);
+  color: var(--rur-danger);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+/* Pie de acciones */
+.rur-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+  flex-wrap: wrap;
+}
+
+.rur-footer.is-end {
+  justify-content: flex-end;
+}
+
+/* Alertas */
+.rur-alert {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: var(--rur-radius-sm);
+  font-size: 13.5px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rur-alert-error {
+  background: var(--rur-danger-soft);
+  color: #991b1b;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+
+.rur-alert-warn {
+  background: var(--rur-warn-soft);
+  color: var(--rur-warn);
+  border: 1px solid rgba(180, 83, 9, 0.25);
+}
+
+/* Pantalla de éxito */
+.rur-success {
+  text-align: center;
+  padding: 12px 4px;
+}
+
+.rur-success-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--rur-rural-soft);
+  color: var(--rur-rural);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.rur-code-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--rur-surface-subtle);
+  border: 1px solid var(--rur-border);
+  border-radius: var(--rur-radius-sm);
+  padding: 10px 14px;
+  margin: 14px 0 22px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  color: var(--rur-ink);
+  word-break: break-all;
+}
+
+.rur-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 18px;
+  text-align: left;
+  background: var(--rur-surface-subtle);
+  border: 1px solid var(--rur-border-soft);
+  border-radius: var(--rur-radius-sm);
+  padding: 16px;
+  margin-bottom: 20px;
+  font-size: 13px;
+}
+
+.rur-summary-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--rur-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 680px) {
+  .rur-body {
+    padding: 22px 18px 20px;
+  }
+
+  .rur-grid-2,
+  .rur-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rur-stepper {
+    grid-template-columns: 1fr;
+  }
+
+  .rur-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rur-host * {
+    transition: none !important;
+  }
+}

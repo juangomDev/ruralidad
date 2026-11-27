@@ -1,0 +1,28 @@
+import {
+  DEFAULT_DPT_ROOT_ID,
+  DEFAULT_DPT_SHORT_CODE,
+  DEFAULT_FORM_SLUG,
+  normalizeApiBaseUrl,
+} from '@ruralidad/shared';
+
+export interface AnalystAppEnv {
+  apiBaseUrl: string;
+  formSlug: string;
+  dptShortCode: string;
+  dptRootId: string;
+  basePath: string;
+}
+
+/**
+ * Configuración de entorno de la web de analista.
+ * Nunca recorta `/api/v1` porque el proxy inverso de divulgacion.ine.gob.ve monta el backend ahí.
+ */
+export const appEnv: AnalystAppEnv = {
+  apiBaseUrl: normalizeApiBaseUrl(
+    import.meta.env.VITE_API_BASE_URL || 'http://divulgacion.ine.gob.ve/api/v1'
+  ),
+  formSlug: (import.meta.env.VITE_FORM_SLUG || DEFAULT_FORM_SLUG).trim(),
+  dptShortCode: (import.meta.env.VITE_DPT_SHORT_CODE || DEFAULT_DPT_SHORT_CODE).trim(),
+  dptRootId: (import.meta.env.VITE_DPT_ROOT_ID ?? DEFAULT_DPT_ROOT_ID).trim(),
+  basePath: import.meta.env.BASE_URL || '/ruralidad/',
+};

@@ -1,0 +1,311 @@
+.backRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--ledger-ink-secondary);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.backLink:hover {
+  color: var(--ine-cobalt);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.card {
+  background: var(--ledger-paper);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-paper);
+  padding: 20px 22px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--ledger-border-soft);
+}
+
+.cardTitle {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ledger-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px 20px;
+}
+
+.metaLabel {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ledger-ink-tertiary);
+  margin-bottom: 3px;
+}
+
+.metaValue {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ledger-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spanFull {
+  grid-column: 1 / -1;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--ledger-border);
+  border-radius: var(--radius-sm);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 960px;
+}
+
+.table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ledger-ink-tertiary);
+  background: var(--ledger-surface-soft);
+  border-bottom: 1px solid var(--ledger-border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--ledger-border-soft);
+  vertical-align: top;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ruralToggle {
+  display: inline-flex;
+  border: 1px solid var(--ledger-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--ledger-surface-soft);
+}
+
+.ruralBtn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ledger-ink-tertiary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ruralBtnYes {
+  background: var(--rural-emerald);
+  color: var(--status-ok-on-solid);
+}
+
+.ruralBtnNo {
+  background: var(--ledger-ink-secondary);
+  color: var(--ledger-paper);
+}
+
+.cellInput,
+.cellSelect {
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--control-bg);
+  color: var(--ledger-ink);
+  font-size: 13px;
+  outline: none;
+}
+
+.cellInput {
+  width: 106px;
+}
+
+.cellSelect {
+  width: 84px;
+}
+
+.cellInput:focus,
+.cellSelect:focus {
+  background: var(--control-bg-focus);
+  border-color: var(--ine-cobalt);
+  box-shadow: 0 0 0 3px var(--ine-cobalt-ring);
+}
+
+.cellError {
+  display: block;
+  font-size: 11.5px;
+  color: var(--reject-crimson);
+  margin-top: 4px;
+}
+
+.obsTextarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--control-bg);
+  color: var(--ledger-ink);
+  resize: vertical;
+  outline: none;
+}
+
+.obsTextarea:focus {
+  background: var(--control-bg-focus);
+  border-color: var(--ine-cobalt);
+  box-shadow: 0 0 0 3px var(--ine-cobalt-ring);
+}
+
+.decisionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ledger-border-soft);
+}
+
+.btn {
+  appearance: none;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ledger-border);
+  background: var(--ledger-paper);
+  color: var(--ledger-ink-secondary);
+  font-weight: 600;
+  font-size: 13.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnApprove {
+  background: var(--rural-emerald);
+  border-color: var(--rural-emerald);
+  color: var(--status-ok-on-solid);
+}
+
+.btnApprove:hover:not(:disabled) {
+  background: var(--rural-emerald-deep);
+  border-color: var(--rural-emerald-deep);
+}
+
+.btnReject {
+  background: var(--reject-crimson-soft);
+  border-color: var(--reject-crimson-border);
+  color: var(--reject-crimson);
+}
+
+.btnReject:hover:not(:disabled) {
+  background: var(--reject-crimson);
+  border-color: var(--reject-crimson);
+  color: var(--status-danger-on-solid);
+}
+
+.btnRejectSolid {
+  background: var(--reject-crimson);
+  border-color: var(--reject-crimson);
+  color: var(--status-danger-on-solid);
+}
+
+.btnRejectSolid:hover:not(:disabled) {
+  background: var(--reject-crimson-deep);
+  border-color: var(--reject-crimson-deep);
+}
+
+.oficioHero {
+  background: var(--ine-cobalt-soft);
+  border: 1px solid var(--ine-cobalt-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.oficioInputRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.warnBanner {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--pending-amber-soft);
+  color: var(--pending-amber);
+  border: 1px solid var(--pending-amber-border);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.sealedBox {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  background: var(--ledger-surface-soft);
+  border: 1px solid var(--ledger-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+@media (max-width: 780px) {
+  .metaGrid,
+  .sealedBox,
+  .oficioInputRow {
+    grid-template-columns: 1fr;
+  }
+}
