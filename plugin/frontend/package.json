@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "npm run build --workspace=@ruralidad/shared && vite",
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "preview": "vite preview"
