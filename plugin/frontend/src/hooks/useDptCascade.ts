@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DptClient, type DptNode } from '@ruralidad/shared';
 
 export interface UseDptCascadeOptions {
@@ -46,6 +46,8 @@ export function useDptCascade(options: UseDptCascadeOptions): UseDptCascadeResul
   const [loadingParishes, setLoadingParishes] = useState(false);
   const [statesError, setStatesError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const muniReqSeqRef = useRef(0);
+  const parishReqSeqRef = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,26 +81,38 @@ export function useDptCascade(options: UseDptCascadeOptions): UseDptCascadeResul
   }, [client]);
 
   const resetLocationChildren = useCallback(() => {
+    muniReqSeqRef.current += 1;
+    parishReqSeqRef.current += 1;
     setMunicipalities([]);
     setParishes([]);
+    setLoadingMunicipalities(false);
+    setLoadingParishes(false);
   }, []);
 
   const selectStateByName = useCallback(
     async (stateName: string) => {
+      const reqId = ++muniReqSeqRef.current;
+      parishReqSeqRef.current += 1;
       setParishes([]);
+      setLoadingParishes(false);
       const node = states.find((item) => item.name === stateName);
       if (!node) {
         setMunicipalities([]);
+        setLoadingMunicipalities(false);
         return;
       }
       setLoadingMunicipalities(true);
       try {
         const children = await client.getChildren(node.id);
+        if (muniReqSeqRef.current !== reqId) return;
         setMunicipalities(children);
       } catch {
+        if (muniReqSeqRef.current !== reqId) return;
         setMunicipalities([]);
       } finally {
-        setLoadingMunicipalities(false);
+        if (muniReqSeqRef.current === reqId) {
+          setLoadingMunicipalities(false);
+        }
       }
     },
     [client, states]
@@ -106,14 +120,17 @@ export function useDptCascade(options: UseDptCascadeOptions): UseDptCascadeResul
 
   const selectMunicipalityByName = useCallback(
     async (municipalityName: string, stateName?: string) => {
+      const reqId = ++parishReqSeqRef.current;
       let currentMunis = municipalities;
       if (stateName) {
         const stateNode = states.find((item) => item.name === stateName);
         if (stateNode) {
           try {
             currentMunis = await client.getChildren(stateNode.id);
+            if (parishReqSeqRef.current !== reqId) return;
             setMunicipalities(currentMunis);
           } catch {
+            if (parishReqSeqRef.current !== reqId) return;
             currentMunis = [];
           }
         }
@@ -121,16 +138,21 @@ export function useDptCascade(options: UseDptCascadeOptions): UseDptCascadeResul
       const muniNode = currentMunis.find((item) => item.name === municipalityName);
       if (!muniNode) {
         setParishes([]);
+        setLoadingParishes(false);
         return;
       }
       setLoadingParishes(true);
       try {
         const children = await client.getChildren(muniNode.id);
+        if (parishReqSeqRef.current !== reqId) return;
         setParishes(children);
       } catch {
+        if (parishReqSeqRef.current !== reqId) return;
         setParishes([]);
       } finally {
-        setLoadingParishes(false);
+        if (parishReqSeqRef.current === reqId) {
+          setLoadingParishes(false);
+        }
       }
     },
     [client, municipalities, states]

@@ -49,4 +49,77 @@ describe('shared/dptClient', () => {
     expect(munis[0].name).toBe('Pedro Gual');
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
+
+  it('deduplica peticiones concurrentes inFlight para el mismo fatherId', async () => {
+    let resolveFetch!: (res: Response) => void;
+    const mockFetch = vi.fn(
+      () =>
+        new Promise<Response>((res) => {
+          resolveFetch = res;
+        })
+    );
+
+    const client = new DptClient({
+      apiBaseUrl: 'http://divulgacion.ine.gob.ve/api/v1',
+      shortCode: 'LbSczxHwXc',
+      rootId: 'root-id',
+      fetcher: mockFetch as unknown as typeof fetch,
+    });
+
+    const p1 = client.getChildren('est-15');
+    const p2 = client.getChildren('est-15');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    resolveFetch(
+      new Response(JSON.stringify([{ id: 'mun-1', name: 'Guaicaipuro', code: '1506' }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1).toEqual([{ id: 'mun-1', name: 'Guaicaipuro', code: '1506', father: null }]);
+    expect(r2).toBe(r1);
+  });
+
+  it('no cachea respuestas fallidas, filtra filas malformadas y permite reintentar tras clearCache', async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('Server Error', { status: 500 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            null,
+            { id: '', name: 'Sin ID' },
+            { id: 'mun-ok', name: '  Iribarren  ', code: ' 1303 ', father: 'est-13' },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ id: 'mun-fresh', name: 'Palavecino', code: '1306' }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+
+    const client = new DptClient({
+      apiBaseUrl: 'http://divulgacion.ine.gob.ve/api/v1',
+      shortCode: 'LbSczxHwXc',
+      rootId: 'root-id',
+      fetcher: mockFetch as unknown as typeof fetch,
+    });
+
+    await expect(client.getChildren('est-13')).rejects.toThrow('HTTP 500');
+
+    const recovered = await client.getChildren('est-13');
+    expect(recovered).toEqual([
+      { id: 'mun-ok', name: 'Iribarren', code: '1303', father: 'est-13' },
+    ]);
+
+    client.clearCache();
+    const fresh = await client.getChildren('est-13');
+    expect(fresh).toEqual([{ id: 'mun-fresh', name: 'Palavecino', code: '1306', father: null }]);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
 });

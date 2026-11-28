@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, FileSpreadsheet, LogOut, Moon, Sun } from 'lucide-react';
+import { Bell, BellOff, Building2, FileSpreadsheet, LogOut, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { GerenciasConfigModal } from '../features/pdf/GerenciasConfigModal';
 import { useFormSubscription, useRuralidadForm } from '../queries/useRuralidadQueries';
 import { connectLiveNotifications } from '../services/notificationsStream';
 import styles from './AppShell.module.css';
@@ -15,9 +16,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { pushToast } = useToast();
   const qc = useQueryClient();
   const [sseState, setSseState] = useState<'connecting' | 'live' | 'offline'>('offline');
+  const [gerenciasOpen, setGerenciasOpen] = useState(false);
 
   const formQuery = useRuralidadForm(Boolean(user));
   const formId = formQuery.data?.id;
+  const folderId = formQuery.data?.folderId;
   const sub = useFormSubscription(formId);
 
   useEffect(() => {
@@ -87,6 +90,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             ) : null}
 
+            {folderId ? (
+              <button
+                type="button"
+                className={styles.iconAction}
+                onClick={() => setGerenciasOpen(true)}
+                title="Configurar firmantes, cargos y pies de página por entidad para el Oficio PDF"
+                data-testid="open-gerencias-btn"
+              >
+                <Building2 size={15} />
+                <span>Gerencias</span>
+              </button>
+            ) : null}
+
             {user ? (
               <div className={styles.userChip}>
                 <strong>{user.username}</strong>
@@ -122,6 +138,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className={styles.main}>{children}</main>
+
+      {gerenciasOpen ? (
+        <GerenciasConfigModal
+          open={gerenciasOpen}
+          folderId={folderId}
+          onClose={() => setGerenciasOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

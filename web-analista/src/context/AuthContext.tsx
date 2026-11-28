@@ -55,3 +55,8 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth debe usarse dentro de AuthProvider');
   return ctx;
 }
+
+/** Variante tolerante para componentes que pueden montarse en vistas aisladas sin AuthProvider. */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}

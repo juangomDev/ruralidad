@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DptClient,
   type FormEntryStatus,
+  type GerenciaOficioRecord,
   type ResolutionStatus,
   type RuralidadResolutionPayload,
 } from '@ruralidad/shared';
 import { appEnv } from '../config/env';
+import { gerenciasService } from '../services/gerenciasService';
 import { ruralidadApi } from '../services/ruralidadApi';
 
 const dptClient = new DptClient({
@@ -24,6 +26,7 @@ export const ruralidadKeys = {
   oficios: (shortCode: string) => ['ruralidad', 'oficios', shortCode] as const,
   dptStates: () => ['ruralidad', 'dpt-states'] as const,
   subscription: (formId: string) => ['ruralidad', 'subscription', formId] as const,
+  gerencias: (folderId: string) => ['ruralidad', 'gerencias', folderId] as const,
 };
 
 export function useRuralidadForm(enabled: boolean) {
@@ -134,4 +137,30 @@ export function useFormSubscription(formId?: string) {
   });
 
   return { query, toggle };
+}
+
+export function useGerenciasCatalog(folderId?: string | null) {
+  return useQuery({
+    queryKey: ruralidadKeys.gerencias(folderId || ''),
+    queryFn: () => gerenciasService.loadCatalog(folderId!),
+    enabled: Boolean(folderId),
+    staleTime: 2 * 60_000,
+  });
+}
+
+export function useSaveGerenciasMutation(folderId?: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { tableId: string | null; records: readonly GerenciaOficioRecord[] }) =>
+      gerenciasService.saveCatalog({
+        folderId: folderId!,
+        tableId: params.tableId,
+        records: params.records,
+      }),
+    onSuccess: (updated) => {
+      if (folderId) {
+        qc.setQueryData(ruralidadKeys.gerencias(folderId), updated);
+      }
+    },
+  });
 }

@@ -1,5 +1,5 @@
-import { padStateCode, resolveIneStateCode } from './ineStates';
-import type { DptNode, RuralidadEntryPayload } from './types';
+import { padStateCode, resolveIneStateCode } from './ineStates.js';
+import type { DptNode, RuralidadEntryPayload } from './types.js';
 
 const OFICIO_PARTS_REGEX = /^(\d{2})-(\d{7})$/;
 
@@ -10,18 +10,19 @@ export interface OficioRowLike {
 
 /**
  * Resuelve el código INE de 2 dígitos por defecto para el N° de Oficio de una solicitud.
- * Prioriza el estado del primer período y usa `entidad_federal` como respaldo.
+ * Prioriza la Entidad Federal de residencia del solicitante (`entidad_federal`) y usa
+ * el estado del primer período (`periodos[0].estado`) solo como respaldo.
  */
 export function resolveDefaultOficioStateCode(
   entryPayload: Partial<RuralidadEntryPayload> | undefined | null,
   dptStates?: readonly DptNode[]
 ): string {
+  const fromResidence = resolveIneStateCode(entryPayload?.entidad_federal, dptStates);
+  if (fromResidence) return fromResidence;
+
   const firstPeriodState = entryPayload?.periodos?.[0]?.estado;
   const fromPeriod = resolveIneStateCode(firstPeriodState, dptStates);
   if (fromPeriod) return fromPeriod;
-
-  const fromResidence = resolveIneStateCode(entryPayload?.entidad_federal, dptStates);
-  if (fromResidence) return fromResidence;
 
   return '01';
 }

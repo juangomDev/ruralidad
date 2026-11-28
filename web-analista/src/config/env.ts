@@ -2,6 +2,7 @@ import {
   DEFAULT_DPT_ROOT_ID,
   DEFAULT_DPT_SHORT_CODE,
   DEFAULT_FORM_SLUG,
+  DEFAULT_OFICIO_CONFIG_TABLE_NAME,
   normalizeApiBaseUrl,
 } from '@ruralidad/shared';
 
@@ -11,6 +12,8 @@ export interface AnalystAppEnv {
   dptShortCode: string;
   dptRootId: string;
   basePath: string;
+  oficioConfigTableName: string;
+  oficioConfigShortCode: string;
 }
 
 /**
@@ -25,4 +28,8 @@ export const appEnv: AnalystAppEnv = {
   dptShortCode: (import.meta.env.VITE_DPT_SHORT_CODE || DEFAULT_DPT_SHORT_CODE).trim(),
   dptRootId: (import.meta.env.VITE_DPT_ROOT_ID ?? DEFAULT_DPT_ROOT_ID).trim(),
   basePath: import.meta.env.BASE_URL || '/ruralidad/',
+  oficioConfigTableName: (
+    import.meta.env.VITE_OFICIO_CONFIG_TABLE_NAME || DEFAULT_OFICIO_CONFIG_TABLE_NAME
+  ).trim(),
+  oficioConfigShortCode: (import.meta.env.VITE_OFICIO_CONFIG_SHORT_CODE || '').trim(),
 };

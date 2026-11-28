@@ -51,17 +51,23 @@ export function groupOpenTableRowsToEntries(
   rows: readonly OpenTableFlatRow[],
   monthFilter?: string
 ): RuralidadFormEntry[] {
-  const byEntryId = new Map<string, RuralidadFormEntry>();
+  const byEntryId = new Map<
+    string,
+    { entry: RuralidadFormEntry; orderedPeriodos: Array<{ order: number; seq: number; item: RuralidadFormEntry['entryPayload']['periodos'][number] }> }
+  >();
 
-  for (const row of rows) {
+  rows.forEach((row, seq) => {
     const entryId = String(row.entryId || row.id || '').trim();
-    if (!entryId) continue;
+    if (!entryId) return;
 
     if (monthFilter && row.createdAt && !String(row.createdAt).startsWith(monthFilter)) {
-      continue;
+      return;
     }
 
-    const existing = byEntryId.get(entryId);
+    const order =
+      typeof row.itemIndex === 'number' && !Number.isNaN(row.itemIndex)
+        ? row.itemIndex
+        : Number.MAX_SAFE_INTEGER;
     const periodItem = {
       anio_inicio: Number(row.anio_inicio ?? 0),
       anio_culminacion: Number(row.anio_culminacion ?? 0),
@@ -72,38 +78,51 @@ export function groupOpenTableRowsToEntries(
       institucion_educativa: String(row.institucion_educativa ?? ''),
     };
 
+    const existing = byEntryId.get(entryId);
     if (existing) {
-      existing.entryPayload.periodos.push(periodItem);
-      continue;
+      if (periodItem.estado) {
+        existing.orderedPeriodos.push({ order, seq, item: periodItem });
+      }
+      return;
     }
 
     const status = (row.status || 'NEW') as FormEntryStatus;
+    const orderedPeriodos = periodItem.estado ? [{ order, seq, item: periodItem }] : [];
     byEntryId.set(entryId, {
-      id: entryId,
-      status,
-      entryPayload: {
-        nombres_apellidos: String(row.nombres_apellidos ?? ''),
-        cedula: String(row.cedula ?? ''),
-        correo: String(row.correo ?? ''),
-        entidad_federal: String(row.entidad_federal ?? ''),
-        telefono: String(row.telefono ?? ''),
-        direccion: String(row.direccion ?? ''),
-        periodos: periodItem.estado ? [periodItem] : [],
+      orderedPeriodos,
+      entry: {
+        id: entryId,
+        status,
+        entryPayload: {
+          nombres_apellidos: String(row.nombres_apellidos ?? ''),
+          cedula: String(row.cedula ?? ''),
+          correo: String(row.correo ?? ''),
+          entidad_federal: String(row.entidad_federal ?? ''),
+          telefono: String(row.telefono ?? ''),
+          direccion: String(row.direccion ?? ''),
+          periodos: [],
+        },
+        resolutionPayload:
+          status === 'NEW'
+            ? null
+            : {
+                numero_oficio: row.numero_oficio ?? null,
+                observaciones: String(row.observaciones ?? ''),
+                periodos: [],
+              },
+        createdAt: String(row.createdAt ?? ''),
+        resolvedAt: row.resolvedAt ?? null,
       },
-      resolutionPayload:
-        status === 'NEW'
-          ? null
-          : {
-              numero_oficio: row.numero_oficio ?? null,
-              observaciones: String(row.observaciones ?? ''),
-              periodos: [],
-            },
-      createdAt: String(row.createdAt ?? ''),
-      resolvedAt: row.resolvedAt ?? null,
     });
-  }
+  });
 
-  return Array.from(byEntryId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return Array.from(byEntryId.values())
+    .map(({ entry, orderedPeriodos }) => {
+      orderedPeriodos.sort((a, b) => a.order - b.order || a.seq - b.seq);
+      entry.entryPayload.periodos = orderedPeriodos.map((p) => p.item);
+      return entry;
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export const ruralidadApi = {

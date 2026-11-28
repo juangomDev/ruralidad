@@ -6,6 +6,7 @@ import {
   saveKeepAliveCredentials,
   setRememberMePreference,
 } from '../src/services/sessionKeepAliveStorage';
+import { clearBrowserStorageAndCaches } from './testStorageUtils';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -17,9 +18,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe('web-analista: Renovación silenciosa keep-alive ante 401', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    localStorage.clear();
-    sessionStorage.clear();
-    sessionStorageAdapter.resetCache();
+    clearBrowserStorageAndCaches();
   });
 
   it('re-autentica silenciosamente vía /auth/login si /auth/refresh falla y Recuérdame está activo', async () => {

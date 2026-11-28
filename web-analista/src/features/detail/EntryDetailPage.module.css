@@ -302,6 +302,41 @@
   padding: 16px;
 }
 
+.pdfActionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ledger-border-soft);
+}
+
+.pdfActionMeta {
+  font-size: 13px;
+  color: var(--ledger-ink-secondary);
+}
+
+.pdfActionBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btnPrimary {
+  background: var(--ine-cobalt);
+  border-color: var(--ine-cobalt);
+  color: var(--accent-on-solid);
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--ine-cobalt-deep);
+  border-color: var(--ine-cobalt-deep);
+  color: var(--accent-on-solid);
+}
+
 @media (max-width: 780px) {
   .metaGrid,
   .sealedBox,

@@ -17,6 +17,7 @@
     "build": "npm run build:shared && npm --workspace=@ruralidad/plugin-frontend run build && npm --workspace=@ruralidad/web-analista run build",
     "package:plugin": "npm run build:plugin && node scripts/package-plugin.mjs",
     "setup:form": "node scripts/setup-form.mjs",
+    "setup:oficio": "node scripts/setup-oficio-config.mjs",
     "test:shared": "npm --workspace=@ruralidad/shared run test",
     "test:plugin": "npm --workspace=@ruralidad/plugin-frontend run test",
     "test:analista": "npm --workspace=@ruralidad/web-analista run test",

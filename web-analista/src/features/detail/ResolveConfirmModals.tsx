@@ -14,6 +14,8 @@ export interface ApproveModalProps {
   submitting: boolean;
   stateCode: string;
   oficioNumber: string;
+  residenceStateName?: string;
+  residenceStateCode?: string | null;
   duplicateWarning: boolean;
   periodosCount: number;
   resolvedValues: PeriodoResolucion[];
@@ -29,6 +31,8 @@ export function ApproveConfirmModal({
   submitting,
   stateCode,
   oficioNumber,
+  residenceStateName,
+  residenceStateCode,
   duplicateWarning,
   periodosCount,
   resolvedValues,
@@ -38,6 +42,13 @@ export function ApproveConfirmModal({
   onConfirm,
 }: ApproveModalProps) {
   const validFormat = isValidOficioNumber(oficioNumber);
+  const oficioPrefixMatch = /^(\d{2})-/.exec(oficioNumber.trim());
+  const effectivePrefix = oficioPrefixMatch ? oficioPrefixMatch[1] : stateCode;
+  const hasResidenceMismatch =
+    !loadingOficio &&
+    Boolean(residenceStateCode) &&
+    Boolean(effectivePrefix) &&
+    effectivePrefix !== residenceStateCode;
 
   return (
     <ConfirmDialog
@@ -54,6 +65,15 @@ export function ApproveConfirmModal({
         >
           {loadingOficio ? 'Calculando correlativo...' : oficioNumber}
         </div>
+        {residenceStateName ? (
+          <div style={{ fontSize: 12.5, color: 'var(--ledger-ink-secondary)', marginTop: 4 }}>
+            Entidad Federal (Residencia):{' '}
+            <strong>
+              {residenceStateCode ? `${residenceStateCode} — ` : ''}
+              {residenceStateName}
+            </strong>
+          </div>
+        ) : null}
 
         <div className={styles.oficioInputRow}>
           <div>
@@ -98,6 +118,22 @@ export function ApproveConfirmModal({
           </span>
         ) : null}
       </div>
+
+      {hasResidenceMismatch ? (
+        <div
+          className={styles.warnBanner}
+          role="alert"
+          data-testid="oficio-residence-mismatch-warning"
+        >
+          <AlertTriangle size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+          El prefijo <strong className="mono">{effectivePrefix}</strong> del N° de Oficio no
+          coincide con la Entidad Federal de residencia (
+          <strong>
+            {residenceStateCode} — {residenceStateName}
+          </strong>
+          ). Confirme solo si el oficio debe emitirse desde otra gerencia.
+        </div>
+      ) : null}
 
       {duplicateWarning ? (
         <div className={styles.warnBanner} role="alert">

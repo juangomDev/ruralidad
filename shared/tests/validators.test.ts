@@ -177,4 +177,22 @@ describe('shared/validators', () => {
     expect(validateRejectionReason('mal')).not.toBeNull();
     expect(validateRejectionReason('Centro poblado inexistente en la parroquia.')).toBeNull();
   });
+
+  it('rechaza números de oficio con código de entidad fuera de 01..25 o correlativo 0000000', () => {
+    const cases: Array<[string, boolean]> = [
+      ['01-0000001', true],
+      ['15-0039640', true],
+      ['25-9999999', true],
+      ['00-0000001', false],
+      ['26-0000001', false],
+      ['99-0000001', false],
+      ['01-0000000', false],
+      ['15-123', false],
+      ['', false],
+    ];
+
+    for (const [candidate, expected] of cases) {
+      expect(isValidOficioNumber(candidate), `oficio "${candidate}"`).toBe(expected);
+    }
+  });
 });

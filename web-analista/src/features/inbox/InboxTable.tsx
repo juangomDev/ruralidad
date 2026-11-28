@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ArrowRight, ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, FileText, Inbox } from 'lucide-react';
 import type { RuralidadFormEntry } from '@ruralidad/shared';
 import { StatusBadge } from '../../components/StatusBadge';
 import styles from './InboxPage.module.css';
@@ -12,6 +12,7 @@ export interface InboxTableProps {
   total: number;
   isSearchMode: boolean;
   onPageChange: (nextPage: number) => void;
+  onOpenPdf?: (entry: RuralidadFormEntry) => void;
 }
 
 function formatShortDate(iso?: string | null): string {
@@ -33,6 +34,7 @@ export function InboxTable({
   total,
   isSearchMode,
   onPageChange,
+  onOpenPdf,
 }: InboxTableProps) {
   return (
     <div className={styles.card}>
@@ -96,10 +98,24 @@ export function InboxTable({
                     </td>
                     <td className="tabular">{formatShortDate(entry.createdAt)}</td>
                     <td style={{ textAlign: 'right' }}>
-                      <Link to={`/solicitudes/${entry.id}`} className={styles.openLink}>
-                        <span>{entry.status === 'NEW' ? 'Revisar' : 'Ver detalle'}</span>
-                        <ArrowRight size={14} />
-                      </Link>
+                      <div className={styles.rowActions}>
+                        {entry.status === 'VALID' && onOpenPdf ? (
+                          <button
+                            type="button"
+                            className={styles.pdfBtn}
+                            onClick={() => onOpenPdf(entry)}
+                            title="Vista previa y descarga del Oficio PDF"
+                            data-testid={`inbox-pdf-btn-${entry.id}`}
+                          >
+                            <FileText size={14} />
+                            <span>PDF</span>
+                          </button>
+                        ) : null}
+                        <Link to={`/solicitudes/${entry.id}`} className={styles.openLink}>
+                          <span>{entry.status === 'NEW' ? 'Revisar' : 'Ver detalle'}</span>
+                          <ArrowRight size={14} />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 );

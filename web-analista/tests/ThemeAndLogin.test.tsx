@@ -7,16 +7,18 @@ import { AppShell } from '../src/components/AppShell';
 import { AuthProvider } from '../src/context/AuthContext';
 import { ThemeProvider } from '../src/context/ThemeContext';
 import { ToastProvider } from '../src/context/ToastContext';
-import { resetThemeStorageCache, THEME_STORAGE_KEY } from '../src/context/themeStorage';
+import { THEME_STORAGE_KEY } from '../src/context/themeStorage';
 import { LoginPage } from '../src/features/auth/LoginPage';
-import { apiClient, SESSION_KEY, sessionStorageAdapter } from '../src/services/apiClient';
+import { apiClient, SESSION_KEY } from '../src/services/apiClient';
 import { authService } from '../src/services/authService';
 import { ruralidadApi } from '../src/services/ruralidadApi';
 import {
   KEEP_ALIVE_KEYS,
   readKeepAliveCredentials,
+  saveKeepAliveCredentials,
   saveRememberedUsername,
 } from '../src/services/sessionKeepAliveStorage';
+import { clearBrowserStorageAndCaches } from './testStorageUtils';
 
 function renderLogin(initialTheme?: 'light' | 'dark' | 'system') {
   return render(
@@ -36,10 +38,7 @@ function renderLogin(initialTheme?: 'light' | 'dark' | 'system') {
 describe('web-analista: Tema Archivo Editorial y Login con Recuérdame', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    localStorage.clear();
-    sessionStorage.clear();
-    resetThemeStorageCache();
-    sessionStorageAdapter.resetCache();
+    clearBrowserStorageAndCaches();
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -105,16 +104,9 @@ describe('web-analista: Tema Archivo Editorial y Login con Recuérdame', () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
   });
 
-  it('pre-rellena usuario recordado, permite ver/ocultar clave y guarda sesión en localStorage con Recuérdame activo', async () => {
+  it('pre-rellena el usuario recordado y alterna visibilidad de la contraseña', async () => {
     const user = userEvent.setup();
     saveRememberedUsername('Arold', true);
-
-    vi.spyOn(apiClient, 'request').mockResolvedValue({
-      token: 'jwt-live-1',
-      refreshToken: 'ref-1',
-      user: { id: 'u-1', username: 'Arold', role: 'MANAGER' },
-    });
-
     renderLogin('light');
 
     const userInput = screen.getByLabelText('Usuario') as HTMLInputElement;
@@ -127,8 +119,20 @@ describe('web-analista: Tema Archivo Editorial y Login con Recuérdame', () => {
 
     await user.click(screen.getByTestId('toggle-password-btn'));
     expect(passInput.type).toBe('text');
+  });
 
-    await user.type(passInput, 'Arold123*');
+  it('guarda sesión en localStorage y credenciales keep-alive cuando Recuérdame está activo', async () => {
+    const user = userEvent.setup();
+    saveRememberedUsername('Arold', true);
+
+    vi.spyOn(apiClient, 'request').mockResolvedValue({
+      token: 'jwt-live-1',
+      refreshToken: 'ref-1',
+      user: { id: 'u-1', username: 'Arold', role: 'MANAGER' },
+    });
+
+    renderLogin('light');
+    await user.type(screen.getByLabelText('Contraseña'), 'Arold123*');
     await user.click(screen.getByTestId('login-submit-btn'));
 
     expect(await screen.findByTestId('home-view')).toBeInTheDocument();
@@ -136,8 +140,19 @@ describe('web-analista: Tema Archivo Editorial y Login con Recuérdame', () => {
     expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
     expect(localStorage.getItem(KEEP_ALIVE_KEYS.REMEMBERED_USERNAME)).toBe('Arold');
     expect(readKeepAliveCredentials()).toEqual({ username: 'Arold', password: 'Arold123*' });
+  });
+
+  it('limpia sesión local y credenciales keep-alive al ejecutar authService.logout()', async () => {
+    saveRememberedUsername('Arold', true);
+    saveKeepAliveCredentials({ username: 'Arold', password: 'Arold123*' });
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ token: 'jwt-live-1', user: { id: 'u-1', username: 'Arold', role: 'MANAGER' } })
+    );
+    vi.spyOn(apiClient, 'request').mockResolvedValue(undefined);
 
     await authService.logout();
+
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
     expect(readKeepAliveCredentials()).toBeNull();
   });

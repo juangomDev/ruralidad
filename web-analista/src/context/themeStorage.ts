@@ -66,13 +66,6 @@ export function writeStoredTheme(preference: ThemePreference): void {
 }
 
 /**
- * Limpia la caché en memoria del tema (útil en pruebas unitarias).
- */
-export function resetThemeStorageCache(): void {
-  memoryCache.clear();
-}
-
-/**
  * Detecta la preferencia de color del sistema operativo actual.
  */
 export function getSystemTheme(): ResolvedTheme {

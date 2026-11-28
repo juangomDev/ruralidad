@@ -262,9 +262,6 @@ function ensureSessionStorageListeners(): void {
 }
 
 export const sessionStorageAdapter = {
-  resetCache(): void {
-    cachedSession = undefined;
-  },
   read(): StoredSession | null {
     ensureSessionStorageListeners();
     if (cachedSession !== undefined) return cachedSession;

@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, CheckCircle2, Lock, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Download, Eye, Lock, XCircle } from 'lucide-react';
 import {
   computeNextOficioNumber,
+  extractStateCodeFromOficio,
+  getIneStateByCode,
   isDuplicateOficio,
   resolveDefaultOficioStateCode,
+  resolveGerenciaForOficio,
+  resolveIneStateCode,
   validatePeriodosResolution,
   validateRejectionReason,
   type FieldErrorMap,
@@ -14,15 +18,21 @@ import {
 } from '@ruralidad/shared';
 import { CopyButton } from '../../components/CopyButton';
 import { StatusBadge } from '../../components/StatusBadge';
+import { useOptionalAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { buildOficioPdfInput, downloadOficioPdfLazy } from '../../pdf/oficioPdfClient';
 import {
   useDptStates,
   useEntryDetail,
+  useGerenciasCatalog,
   useResolveEntryMutation,
   useRuralidadForm,
 } from '../../queries/useRuralidadQueries';
+import { getAnalystInitialsForUser } from '../../services/analystInitialsStorage';
 import { ApiError } from '../../services/apiClient';
 import { ruralidadApi } from '../../services/ruralidadApi';
+import { GerenciasConfigModal } from '../pdf/GerenciasConfigModal';
+import { OficioPdfModal } from '../pdf/OficioPdfModal';
 import { ApplicantCard } from './ApplicantCard';
 import { PeriodsReviewTable } from './PeriodsReviewTable';
 import { ApproveConfirmModal, RejectConfirmModal } from './ResolveConfirmModals';
@@ -30,11 +40,13 @@ import styles from './EntryDetailPage.module.css';
 
 export function EntryDetailPage() {
   const { entryId = '' } = useParams();
+  const user = useOptionalAuth()?.user ?? null;
   const { pushToast } = useToast();
 
   const formQuery = useRuralidadForm(true);
   const entryQuery = useEntryDetail(entryId);
   const dptStatesQuery = useDptStates();
+  const gerenciasQuery = useGerenciasCatalog(formQuery.data?.folderId);
   const resolveMutation = useResolveEntryMutation(entryId);
 
   const [drafts, setDrafts] = useState<PeriodoResolucionDraft[]>([]);
@@ -44,6 +56,10 @@ export function EntryDetailPage() {
 
   const [approveModalOpen, setApproveModalOpen] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [gerenciasOpen, setGerenciasOpen] = useState(false);
+  const [gerenciasTargetCode, setGerenciasTargetCode] = useState<string | undefined>(undefined);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [validatedValues, setValidatedValues] = useState<PeriodoResolucion[]>([]);
 
   const [loadingOficio, setLoadingOficio] = useState(false);
@@ -133,6 +149,19 @@ export function EntryDetailPage() {
     setOficioNumber(computeNextOficioNumber(nextCode, existingOficios));
   };
 
+  const handleOficioNumberChange = (nextValue: string) => {
+    setOficioNumber(nextValue);
+    const prefixMatch = /^(\d{2})-/.exec(nextValue.trim());
+    if (prefixMatch && getIneStateByCode(prefixMatch[1])) {
+      setOficioStateCode(prefixMatch[1]);
+    }
+  };
+
+  const residenceStateCode = resolveIneStateCode(
+    entry.entryPayload?.entidad_federal,
+    dptStatesQuery.data
+  );
+
   const executeResolve = async (status: 'VALID' | 'INVALID') => {
     try {
       let finalOficio: string | null = null;
@@ -182,6 +211,32 @@ export function EntryDetailPage() {
     setObsError(errMsg);
     if (errMsg) return;
     setRejectModalOpen(true);
+  };
+
+  const handleDirectDownloadPdf = async () => {
+    if (entry.status !== 'VALID') return;
+    setDownloadingPdf(true);
+    try {
+      const gerencia = resolveGerenciaForOficio(
+        entry.resolutionPayload?.numero_oficio,
+        gerenciasQuery.data?.records
+      );
+      const analistaIniciales = getAnalystInitialsForUser(user?.username);
+      const pdfInput = buildOficioPdfInput({
+        entry,
+        gerencia,
+        analistaIniciales,
+      });
+      const filename = await downloadOficioPdfLazy(pdfInput);
+      pushToast(`Oficio descargado: ${filename}`, 'success');
+    } catch (err: unknown) {
+      pushToast(
+        err instanceof Error ? err.message : 'No se pudo generar el documento PDF.',
+        'error'
+      );
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   return (
@@ -299,8 +354,62 @@ export function EntryDetailPage() {
               </span>
             </div>
           </div>
+
+          {entry.status === 'VALID' ? (
+            <div className={styles.pdfActionBar}>
+              <span className={styles.pdfActionMeta}>
+                Emisión oficial de Constancia de Ruralidad en formato carta (PDF).
+              </span>
+              <div className={styles.pdfActionBtns}>
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => setPdfModalOpen(true)}
+                  data-testid="open-pdf-preview-btn"
+                >
+                  <Eye size={15} />
+                  <span>Vista previa PDF</span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnPrimary}`}
+                  disabled={downloadingPdf}
+                  onClick={() => void handleDirectDownloadPdf()}
+                  data-testid="download-pdf-direct-btn"
+                >
+                  <Download size={15} />
+                  <span>{downloadingPdf ? 'Generando PDF...' : 'Descargar PDF'}</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
+
+      {pdfModalOpen ? (
+        <OficioPdfModal
+          open={pdfModalOpen}
+          entry={entry}
+          folderId={formQuery.data?.folderId}
+          onClose={() => setPdfModalOpen(false)}
+          onOpenGerencias={(code) => {
+            setPdfModalOpen(false);
+            setGerenciasTargetCode(code);
+            setGerenciasOpen(true);
+          }}
+        />
+      ) : null}
+
+      {gerenciasOpen ? (
+        <GerenciasConfigModal
+          open={gerenciasOpen}
+          folderId={formQuery.data?.folderId}
+          initialCode={
+            gerenciasTargetCode || extractStateCodeFromOficio(entry.resolutionPayload?.numero_oficio)
+          }
+          onClose={() => setGerenciasOpen(false)}
+        />
+      ) : null}
 
       <ApproveConfirmModal
         open={approveModalOpen}
@@ -308,11 +417,13 @@ export function EntryDetailPage() {
         submitting={resolveMutation.isPending}
         stateCode={oficioStateCode}
         oficioNumber={oficioNumber}
+        residenceStateName={entry.entryPayload?.entidad_federal}
+        residenceStateCode={residenceStateCode}
         duplicateWarning={isDuplicateOficio(oficioNumber, existingOficios)}
         periodosCount={mergedPeriodos.length}
         resolvedValues={validatedValues}
         onChangeStateCode={handleStateCodeChange}
-        onChangeOficioNumber={setOficioNumber}
+        onChangeOficioNumber={handleOficioNumberChange}
         onClose={() => setApproveModalOpen(false)}
         onConfirm={() => void executeResolve('VALID')}
       />

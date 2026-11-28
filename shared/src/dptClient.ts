@@ -1,4 +1,4 @@
-import type { DptNode } from './types';
+import type { DptNode } from './types.js';
 
 export interface DptClientConfig {
   apiBaseUrl: string;

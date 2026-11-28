@@ -1,6 +1,6 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useRef, useState } from 'react';
 import { Download, RefreshCw, Search, X } from 'lucide-react';
-import type { FormEntryStatus } from '@ruralidad/shared';
+import type { FormEntryStatus, RuralidadFormEntry } from '@ruralidad/shared';
 import { appEnv } from '../../config/env';
 import { useToast } from '../../context/ToastContext';
 import {
@@ -9,6 +9,8 @@ import {
   useRuralidadForm,
 } from '../../queries/useRuralidadQueries';
 import { ruralidadApi } from '../../services/ruralidadApi';
+import { GerenciasConfigModal } from '../pdf/GerenciasConfigModal';
+import { OficioPdfModal } from '../pdf/OficioPdfModal';
 import { InboxTable } from './InboxTable';
 import styles from './InboxPage.module.css';
 
@@ -26,6 +28,12 @@ export function InboxPage() {
   const [page, setPage] = useState(1);
   const [searchText, setSearchText] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [pdfTargetEntry, setPdfTargetEntry] = useState<RuralidadFormEntry | null>(null);
+  const [loadingPdfEntry, setLoadingPdfEntry] = useState(false);
+  const [gerenciasOpen, setGerenciasOpen] = useState(false);
+  const [gerenciasCode, setGerenciasCode] = useState<string | undefined>(undefined);
+  const pdfRequestSeqRef = useRef(0);
 
   const deferredSearch = useDeferredValue(searchText.trim());
   const isSearchMode = deferredSearch.length >= 2;
@@ -68,6 +76,39 @@ export function InboxPage() {
     } finally {
       setExporting(false);
     }
+  };
+
+  const handleOpenPdf = (entry: RuralidadFormEntry) => {
+    const reqSeq = ++pdfRequestSeqRef.current;
+    setPdfModalOpen(true);
+
+    const hasMergedPeriodos =
+      Array.isArray(entry.mergedPayload?.periodos) && entry.mergedPayload.periodos.length > 0;
+    if (hasMergedPeriodos) {
+      setPdfTargetEntry(entry);
+      setLoadingPdfEntry(false);
+      return;
+    }
+
+    setPdfTargetEntry(entry);
+    setLoadingPdfEntry(true);
+    void ruralidadApi
+      .getEntry(entry.id)
+      .then((fullEntry) => {
+        if (pdfRequestSeqRef.current !== reqSeq) return;
+        setPdfTargetEntry(fullEntry);
+        setLoadingPdfEntry(false);
+      })
+      .catch((err: unknown) => {
+        if (pdfRequestSeqRef.current !== reqSeq) return;
+        setLoadingPdfEntry(false);
+        pushToast(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo cargar el detalle completo de la solicitud para el PDF.',
+          'error'
+        );
+      });
   };
 
   if (formQuery.isLoading) {
@@ -212,7 +253,36 @@ export function InboxPage() {
         total={inboxQuery.data?.total ?? activeEntries.length}
         isSearchMode={isSearchMode}
         onPageChange={setPage}
+        onOpenPdf={handleOpenPdf}
       />
+
+      {pdfModalOpen ? (
+        <OficioPdfModal
+          open={pdfModalOpen}
+          entry={pdfTargetEntry}
+          folderId={form.folderId}
+          loadingEntry={loadingPdfEntry}
+          onClose={() => {
+            pdfRequestSeqRef.current += 1;
+            setPdfModalOpen(false);
+            setLoadingPdfEntry(false);
+          }}
+          onOpenGerencias={(code) => {
+            setPdfModalOpen(false);
+            setGerenciasCode(code);
+            setGerenciasOpen(true);
+          }}
+        />
+      ) : null}
+
+      {gerenciasOpen ? (
+        <GerenciasConfigModal
+          open={gerenciasOpen}
+          folderId={form.folderId}
+          initialCode={gerenciasCode}
+          onClose={() => setGerenciasOpen(false)}
+        />
+      ) : null}
     </section>
   );
 }

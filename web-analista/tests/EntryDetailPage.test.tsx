@@ -5,7 +5,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ToastProvider } from '../src/context/ToastContext';
 import { EntryDetailPage } from '../src/features/detail/EntryDetailPage';
+import * as oficioPdfClient from '../src/pdf/oficioPdfClient';
+import { ApiError } from '../src/services/apiClient';
+import { gerenciasService } from '../src/services/gerenciasService';
 import { ruralidadApi } from '../src/services/ruralidadApi';
+import { createDefaultGerenciasCatalog } from '@ruralidad/shared';
 
 const SAMPLE_ENTRY = {
   id: 'entry-abc',
@@ -62,10 +66,11 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
     vi.spyOn(ruralidadApi, 'getEntry').mockResolvedValue(SAMPLE_ENTRY);
   });
 
-  it('aprueba una solicitud generando el correlativo secuencial de Miranda (15-0000002)', async () => {
+  it('aprueba una solicitud usando la Entidad Federal de residencia (01-0000002) aunque el período sea de otro estado y advierte si se cambia manualmente', async () => {
     const user = userEvent.setup();
     vi.spyOn(ruralidadApi, 'fetchValidOficios').mockResolvedValue([
-      { entryId: 'prev-1', numero_oficio: '15-0000001' },
+      { entryId: 'prev-1', numero_oficio: '01-0000001' },
+      { entryId: 'prev-2', numero_oficio: '15-0000009' },
     ]);
 
     const resolveSpy = vi.spyOn(ruralidadApi, 'resolveEntry').mockResolvedValue({
@@ -74,13 +79,13 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
       resolvedAt: '2026-11-26T12:00:00.000Z',
       resolvedBy: { id: 'u1', username: 'Arold' },
       resolutionPayload: {
-        numero_oficio: '15-0000002',
+        numero_oficio: '01-0000002',
         observaciones: '',
         periodos: [{ es_rural: true, poblacion: 850, censo: '2011' }],
       },
       mergedPayload: {
         ...SAMPLE_ENTRY.entryPayload,
-        numero_oficio: '15-0000002',
+        numero_oficio: '01-0000002',
         observaciones: '',
         periodos: [
           {
@@ -104,8 +109,19 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
     await user.click(screen.getByRole('button', { name: /Aprobar y asignar oficio/i }));
 
     await waitFor(() => {
-      expect(screen.getByDisplayValue('15-0000002')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('01-0000002')).toBeInTheDocument();
     });
+    expect(screen.queryByTestId('oficio-residence-mismatch-warning')).not.toBeInTheDocument();
+
+    // Si el analista cambia manualmente a Lara (13), aparece advertencia preventiva antes de sellar
+    await user.selectOptions(screen.getByLabelText(/Código de Estado INE/i), '13');
+    expect(screen.getByDisplayValue('13-0000001')).toBeInTheDocument();
+    expect(screen.getByTestId('oficio-residence-mismatch-warning')).toBeInTheDocument();
+
+    // Al volver a Distrito Capital (01), desaparece la advertencia y retoma 01-0000002
+    await user.selectOptions(screen.getByLabelText(/Código de Estado INE/i), '01');
+    expect(screen.getByDisplayValue('01-0000002')).toBeInTheDocument();
+    expect(screen.queryByTestId('oficio-residence-mismatch-warning')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Sellar y Aprobar/i }));
 
@@ -113,7 +129,7 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
       expect(resolveSpy).toHaveBeenCalledWith('entry-abc', {
         status: 'VALID',
         resolutionPayload: {
-          numero_oficio: '15-0000002',
+          numero_oficio: '01-0000002',
           observaciones: '',
           periodos: [{ es_rural: true, poblacion: 850, censo: '2011' }],
         },
@@ -163,5 +179,167 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
         },
       });
     });
+  });
+
+  it('recalcula automáticamente el correlativo si detecta colisión concurrente justo antes de sellar', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(ruralidadApi, 'fetchValidOficios')
+      .mockResolvedValueOnce([{ entryId: 'prev-1', numero_oficio: '01-0000001' }])
+      .mockResolvedValueOnce([
+        { entryId: 'prev-1', numero_oficio: '01-0000001' },
+        { entryId: 'prev-2', numero_oficio: '01-0000002' },
+      ]);
+
+    const resolveSpy = vi.spyOn(ruralidadApi, 'resolveEntry').mockResolvedValue({
+      ...SAMPLE_ENTRY,
+      status: 'VALID',
+      resolvedAt: '2026-11-26T12:00:00.000Z',
+      resolutionPayload: {
+        numero_oficio: '01-0000003',
+        observaciones: '',
+        periodos: [{ es_rural: true, poblacion: 850, censo: '2011' }],
+      },
+    });
+
+    renderDetail();
+    await screen.findByText('Kelvis Croquer');
+
+    await user.click(screen.getByRole('button', { name: /Sí · Rural/i }));
+    await user.type(screen.getByLabelText(/Población período 1/i), '850');
+    await user.click(screen.getByRole('button', { name: /Aprobar y asignar oficio/i }));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('01-0000002')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Sellar y Aprobar/i }));
+
+    await waitFor(() => {
+      expect(resolveSpy).toHaveBeenCalledWith(
+        'entry-abc',
+        expect.objectContaining({
+          status: 'VALID',
+          resolutionPayload: expect.objectContaining({ numero_oficio: '01-0000003' }),
+        })
+      );
+    });
+  });
+
+  it('sincroniza el selector de estado y alerta cuando el analista edita manualmente el prefijo del N° de Oficio', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(ruralidadApi, 'fetchValidOficios').mockResolvedValue([]);
+
+    renderDetail();
+    await screen.findByText('Kelvis Croquer');
+
+    await user.click(screen.getByRole('button', { name: /Sí · Rural/i }));
+    await user.type(screen.getByLabelText(/Población período 1/i), '850');
+    await user.click(screen.getByRole('button', { name: /Aprobar y asignar oficio/i }));
+
+    const manualInput = (await screen.findByDisplayValue('01-0000001')) as HTMLInputElement;
+    await user.clear(manualInput);
+    await user.type(manualInput, '13-0000005');
+
+    const stateSelect = screen.getByLabelText(/Código de Estado INE/i) as HTMLSelectElement;
+    expect(stateSelect.value).toBe('13');
+    expect(screen.getByTestId('oficio-residence-mismatch-warning')).toBeInTheDocument();
+  });
+
+  it('ante conflicto 409 Write-Once cierra el modal, muestra aviso y recarga el registro', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(ruralidadApi, 'fetchValidOficios').mockResolvedValue([]);
+    vi.spyOn(ruralidadApi, 'resolveEntry').mockRejectedValue(
+      new ApiError('La solicitud ya fue sellada', 409, 'ALREADY_RESOLVED')
+    );
+
+    const getEntrySpy = vi
+      .spyOn(ruralidadApi, 'getEntry')
+      .mockResolvedValueOnce(SAMPLE_ENTRY)
+      .mockResolvedValueOnce({
+        ...SAMPLE_ENTRY,
+        status: 'VALID',
+        resolutionPayload: { numero_oficio: '01-0000001', observaciones: '', periodos: [] },
+      });
+
+    renderDetail();
+    await screen.findByText('Kelvis Croquer');
+
+    await user.click(screen.getByRole('button', { name: /Sí · Rural/i }));
+    await user.type(screen.getByLabelText(/Población período 1/i), '850');
+    await user.click(screen.getByRole('button', { name: /Aprobar y asignar oficio/i }));
+    await screen.findByDisplayValue('01-0000001');
+
+    await user.click(screen.getByRole('button', { name: /Sellar y Aprobar/i }));
+
+    expect(
+      await screen.findByText(/ya fue sellada previamente por otro analista/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(getEntrySpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra acciones PDF solo en solicitudes selladas VALID y dispara descarga con la gerencia resuelta', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
+      tableId: 'tbl-g',
+      shortCode: 'Ger1',
+      tableName: 'gerencias-oficio.json',
+      isPersisted: true,
+      records: createDefaultGerenciasCatalog(),
+    });
+    const downloadSpy = vi
+      .spyOn(oficioPdfClient, 'downloadOficioPdfLazy')
+      .mockResolvedValue('Oficio_01-0000009_CI24087712.pdf');
+
+    vi.spyOn(ruralidadApi, 'getEntry').mockResolvedValue({
+      ...SAMPLE_ENTRY,
+      status: 'VALID',
+      resolvedAt: '2026-11-26T12:00:00.000Z',
+      resolutionPayload: {
+        numero_oficio: '01-0000009',
+        observaciones: '',
+        periodos: [{ es_rural: true, poblacion: 850, censo: '2011' }],
+      },
+      mergedPayload: {
+        ...SAMPLE_ENTRY.entryPayload,
+        numero_oficio: '01-0000009',
+        periodos: [
+          {
+            ...SAMPLE_ENTRY.entryPayload.periodos[0],
+            es_rural: true,
+            poblacion: 850,
+            censo: '2011',
+          },
+        ],
+      },
+    });
+
+    const firstRender = renderDetail();
+    const downloadBtn = await screen.findByTestId('download-pdf-direct-btn');
+    expect(screen.getByTestId('open-pdf-preview-btn')).toBeInTheDocument();
+
+    await user.click(downloadBtn);
+    await waitFor(() => {
+      expect(downloadSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          numeroOficio: '01-0000009',
+          solicitanteNombre: 'Kelvis Croquer',
+          firmanteNombre: 'Arold Santana',
+        })
+      );
+    });
+    firstRender.unmount();
+
+    // En solicitudes INVALID no deben renderizarse botones PDF
+    vi.spyOn(ruralidadApi, 'getEntry').mockResolvedValue({
+      ...SAMPLE_ENTRY,
+      status: 'INVALID',
+      resolvedAt: '2026-11-26T12:00:00.000Z',
+      resolutionPayload: { numero_oficio: null, observaciones: 'Descartada', periodos: [] },
+    });
+    renderDetail();
+    await screen.findByText(/Sin oficio \(descartada\)/i);
+    expect(screen.queryByTestId('open-pdf-preview-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('download-pdf-direct-btn')).not.toBeInTheDocument();
   });
 });

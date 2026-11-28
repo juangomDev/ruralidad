@@ -1,3 +1,4 @@
+import { getIneStateByCode } from './ineStates.js';
 import type {
   CedulaPrefix,
   CensoYear,
@@ -5,7 +6,7 @@ import type {
   PeriodoResolucion,
   PhoneOperator,
   RuralidadEntryPayload,
-} from './types';
+} from './types.js';
 
 export const CEDULA_PREFIXES: readonly CedulaPrefix[] = ['V', 'E'] as const;
 export const PHONE_OPERATORS: readonly PhoneOperator[] = ['0412', '0414', '0416', '0424', '0426'] as const;
@@ -73,7 +74,11 @@ export function isValidPhone(value: string): boolean {
 }
 
 export function isValidOficioNumber(value: string): boolean {
-  return OFICIO_REGEX.test(value.trim());
+  const match = OFICIO_REGEX.exec(value.trim());
+  if (!match) return false;
+  const [stateCode, seqStr] = value.trim().split('-');
+  if (!getIneStateByCode(stateCode)) return false;
+  return Number.parseInt(seqStr, 10) >= 1;
 }
 
 /** Valida los 6 campos obligatorios del Paso 1 (Datos Personales). */

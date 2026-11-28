@@ -62,4 +62,51 @@ describe('web-analista/ruralidadApi groupOpenTableRowsToEntries', () => {
     expect(entries[0].entryPayload.periodos).toHaveLength(2);
     expect(entries[0].resolutionPayload?.numero_oficio).toBe('15-0000001');
   });
+
+  it('ordena los períodos por itemIndex cuando las filas de la Tabla Abierta llegan desordenadas', () => {
+    const entries = groupOpenTableRowsToEntries([
+      {
+        id: 'e1_2',
+        entryId: 'e1',
+        itemIndex: 2,
+        nombres_apellidos: 'Juan Vera',
+        cedula: 'V-12456987',
+        entidad_federal: 'Distrito Capital',
+        anio_inicio: 2015,
+        anio_culminacion: 2019,
+        estado: 'Anzoátegui',
+        municipio: 'Carvajal',
+        parroquia: 'Santa Bárbara',
+        centro_poblado: 'Segundo Centro',
+        institucion_educativa: 'Escuela 2',
+        status: 'VALID',
+        numero_oficio: '01-0000001',
+        createdAt: '2026-11-27T10:00:00.000Z',
+      },
+      {
+        id: 'e1_1',
+        entryId: 'e1',
+        itemIndex: 1,
+        nombres_apellidos: 'Juan Vera',
+        cedula: 'V-12456987',
+        entidad_federal: 'Distrito Capital',
+        anio_inicio: 2020,
+        anio_culminacion: 2026,
+        estado: 'Lara',
+        municipio: 'Crespo',
+        parroquia: 'Fréitez',
+        centro_poblado: 'Primer Centro',
+        institucion_educativa: 'Escuela 1',
+        status: 'VALID',
+        numero_oficio: '01-0000001',
+        createdAt: '2026-11-27T10:00:00.000Z',
+      },
+    ]);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].entryPayload.periodos.map((p) => p.centro_poblado)).toEqual([
+      'Primer Centro',
+      'Segundo Centro',
+    ]);
+  });
 });
