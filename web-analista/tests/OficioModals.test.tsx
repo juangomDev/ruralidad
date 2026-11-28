@@ -255,6 +255,115 @@ describe('OficioPdfModal', () => {
       expect(iframe.src).toBe('blob:mock-recovered');
     });
   });
+
+  it('en solicitudes mixtas permite alternar entre Oficio Rural (filtrado a filas rurales) y Oficio No Rural (Próximamente)', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-mixed');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
+      tableId: 'tbl-1',
+      shortCode: 'Ger123',
+      tableName: 'gerencias-oficio.json',
+      isPersisted: true,
+      records: createDefaultGerenciasCatalog(),
+    });
+    const pdfSpy = vi
+      .spyOn(oficioPdfClient, 'generateOficioPdfBlobLazy')
+      .mockResolvedValue(new Blob(['%PDF-1.3'], { type: 'application/pdf' }));
+
+    const mixedEntry: RuralidadFormEntry = {
+      ...SAMPLE_VALID_ENTRY,
+      id: 'entry-mixed',
+      mergedPayload: {
+        ...SAMPLE_VALID_ENTRY.entryPayload,
+        periodos: [
+          {
+            ...SAMPLE_VALID_ENTRY.entryPayload.periodos[0],
+            centro_poblado: 'Machurucuto',
+            es_rural: true,
+            poblacion: 845,
+            censo: '2011',
+          },
+          {
+            ...SAMPLE_VALID_ENTRY.entryPayload.periodos[0],
+            centro_poblado: 'San José de Río Chico',
+            es_rural: false,
+            poblacion: 3120,
+            censo: '2011',
+          },
+        ],
+      },
+    };
+
+    renderWithProviders(
+      <OficioPdfModal
+        open={true}
+        entry={mixedEntry}
+        folderId="folder-sol-1"
+        onClose={() => {}}
+      />
+    );
+
+    // En la pestaña Rural por defecto, solo pasan los períodos rurales al motor PDF
+    await waitFor(() => {
+      expect(pdfSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          docType: 'RURAL',
+          periodos: [expect.objectContaining({ centro_poblado: 'Machurucuto', es_rural: true })],
+        })
+      );
+    });
+
+    const noRuralTab = screen.getByTestId('pdf-doctype-tab-NO_RURAL');
+    expect(noRuralTab).toHaveTextContent(/Próximamente/i);
+    fireEvent.click(noRuralTab);
+
+    expect(await screen.findByTestId('pdf-coming-soon-panel')).toBeInTheDocument();
+    expect(screen.getByText('San José de Río Chico')).toBeInTheDocument();
+    expect(screen.getByTestId('pdf-modal-download-btn')).toBeDisabled();
+  });
+
+  it('en solicitudes 100% No Rural abre directamente la vista Próximamente sin invocar el generador PDF', async () => {
+    vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
+      tableId: 'tbl-1',
+      shortCode: 'Ger123',
+      tableName: 'gerencias-oficio.json',
+      isPersisted: true,
+      records: createDefaultGerenciasCatalog(),
+    });
+    const pdfSpy = vi.spyOn(oficioPdfClient, 'generateOficioPdfBlobLazy');
+
+    const onlyNoRuralEntry: RuralidadFormEntry = {
+      ...SAMPLE_VALID_ENTRY,
+      id: 'entry-urban-only',
+      mergedPayload: {
+        ...SAMPLE_VALID_ENTRY.entryPayload,
+        periodos: [
+          {
+            ...SAMPLE_VALID_ENTRY.entryPayload.periodos[0],
+            centro_poblado: 'Los Teques',
+            es_rural: false,
+            poblacion: 250000,
+            censo: '2011',
+          },
+        ],
+      },
+    };
+
+    renderWithProviders(
+      <OficioPdfModal
+        open={true}
+        entry={onlyNoRuralEntry}
+        folderId="folder-sol-1"
+        onClose={() => {}}
+      />
+    );
+
+    expect(await screen.findByTestId('pdf-coming-soon-panel')).toBeInTheDocument();
+    expect(screen.getByText('Los Teques')).toBeInTheDocument();
+    expect(screen.getByTestId('pdf-modal-download-btn')).toBeDisabled();
+    expect(pdfSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe('GerenciasConfigModal', () => {

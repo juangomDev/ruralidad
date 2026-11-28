@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, CheckCircle2, Download, Eye, Lock, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Download, Eye, Lock, XCircle } from 'lucide-react';
 import {
+  classifyEntryOficios,
   computeNextOficioNumber,
   extractStateCodeFromOficio,
   getIneStateByCode,
@@ -12,6 +13,7 @@ import {
   validatePeriodosResolution,
   validateRejectionReason,
   type FieldErrorMap,
+  type OficioDocumentType,
   type OficioRowLike,
   type PeriodoResolucion,
   type PeriodoResolucionDraft,
@@ -57,6 +59,7 @@ export function EntryDetailPage() {
   const [approveModalOpen, setApproveModalOpen] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [pdfInitialDocType, setPdfInitialDocType] = useState<OficioDocumentType>('RURAL');
   const [gerenciasOpen, setGerenciasOpen] = useState(false);
   const [gerenciasTargetCode, setGerenciasTargetCode] = useState<string | undefined>(undefined);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -213,8 +216,15 @@ export function EntryDetailPage() {
     setRejectModalOpen(true);
   };
 
+  const oficioClassification = classifyEntryOficios(mergedPeriodos);
+
+  const openPdfModalFor = (docType: OficioDocumentType) => {
+    setPdfInitialDocType(docType);
+    setPdfModalOpen(true);
+  };
+
   const handleDirectDownloadPdf = async () => {
-    if (entry.status !== 'VALID') return;
+    if (entry.status !== 'VALID' || !oficioClassification.hasRural) return;
     setDownloadingPdf(true);
     try {
       const gerencia = resolveGerenciaForOficio(
@@ -226,6 +236,7 @@ export function EntryDetailPage() {
         entry,
         gerencia,
         analistaIniciales,
+        docType: 'RURAL',
       });
       const filename = await downloadOficioPdfLazy(pdfInput);
       pushToast(`Oficio descargado: ${filename}`, 'success');
@@ -358,28 +369,56 @@ export function EntryDetailPage() {
           {entry.status === 'VALID' ? (
             <div className={styles.pdfActionBar}>
               <span className={styles.pdfActionMeta}>
-                Emisión oficial de Constancia de Ruralidad en formato carta (PDF).
+                Emisión oficial de constancias (PDF) ·{' '}
+                <strong className="tabular">{oficioClassification.ruralPeriodos.length}</strong>{' '}
+                rural /{' '}
+                <strong className="tabular">{oficioClassification.noRuralPeriodos.length}</strong>{' '}
+                no rural
               </span>
               <div className={styles.pdfActionBtns}>
-                <button
-                  type="button"
-                  className={styles.btn}
-                  onClick={() => setPdfModalOpen(true)}
-                  data-testid="open-pdf-preview-btn"
-                >
-                  <Eye size={15} />
-                  <span>Vista previa PDF</span>
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.btn} ${styles.btnPrimary}`}
-                  disabled={downloadingPdf}
-                  onClick={() => void handleDirectDownloadPdf()}
-                  data-testid="download-pdf-direct-btn"
-                >
-                  <Download size={15} />
-                  <span>{downloadingPdf ? 'Generando PDF...' : 'Descargar PDF'}</span>
-                </button>
+                {oficioClassification.hasNoRural ? (
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSoon}`}
+                    onClick={() => openPdfModalFor('NO_RURAL')}
+                    data-testid="open-pdf-norural-btn"
+                  >
+                    <Clock size={15} />
+                    <span>Oficio No Rural</span>
+                    <span className={styles.soonTag}>Próximamente</span>
+                  </button>
+                ) : null}
+                {oficioClassification.hasRural ? (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.btn}
+                      onClick={() => openPdfModalFor('RURAL')}
+                      data-testid="open-pdf-preview-btn"
+                    >
+                      <Eye size={15} />
+                      <span>
+                        {oficioClassification.isMixed ? 'Vista previa Rural' : 'Vista previa PDF'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnPrimary}`}
+                      disabled={downloadingPdf}
+                      onClick={() => void handleDirectDownloadPdf()}
+                      data-testid="download-pdf-direct-btn"
+                    >
+                      <Download size={15} />
+                      <span>
+                        {downloadingPdf
+                          ? 'Generando PDF...'
+                          : oficioClassification.isMixed
+                            ? 'Descargar Rural'
+                            : 'Descargar PDF'}
+                      </span>
+                    </button>
+                  </>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -391,6 +430,7 @@ export function EntryDetailPage() {
           open={pdfModalOpen}
           entry={entry}
           folderId={formQuery.data?.folderId}
+          initialDocType={pdfInitialDocType}
           onClose={() => setPdfModalOpen(false)}
           onOpenGerencias={(code) => {
             setPdfModalOpen(false);

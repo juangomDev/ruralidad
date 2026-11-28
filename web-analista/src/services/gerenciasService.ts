@@ -36,6 +36,7 @@ function normalizeName(name: string): string {
 export const gerenciasService = {
   async findConfigTable(folderId: string): Promise<TableListItem | null> {
     const targetName = appEnv.oficioConfigTableName;
+    const targetShortCode = appEnv.oficioConfigShortCode.trim();
     const baseSearch = targetName.replace(/\.json$/i, '');
     const qs = new URLSearchParams({
       folderId,
@@ -47,11 +48,22 @@ export const gerenciasService = {
       method: 'GET',
     });
     const list = Array.isArray(res?.tables) ? res.tables : [];
+    if (targetShortCode) {
+      const byCode = list.find((t) => t.shortCode === targetShortCode);
+      if (byCode) return byCode;
+    }
     const exact = list.find((t) => normalizeName(t.tableName) === normalizeName(targetName));
     if (exact) return exact;
-    if (appEnv.oficioConfigShortCode) {
-      return list.find((t) => t.shortCode === appEnv.oficioConfigShortCode) ?? null;
+
+    // Respaldo global por shortCode: evita duplicar la tabla si fue subida en otra carpeta distinta a `solicitudes`
+    if (targetShortCode) {
+      const globalRes = await apiClient
+        .request<ListTablesResponse>('/api/v1/tables?limit=100', { method: 'GET' })
+        .catch(() => null);
+      const globalList = Array.isArray(globalRes?.tables) ? globalRes.tables : [];
+      return globalList.find((t) => t.shortCode === targetShortCode) ?? null;
     }
+
     return null;
   },
 

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Download, FileText, Loader2, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Clock, Download, FileText, Loader2, RefreshCw, X } from 'lucide-react';
 import {
+  classifyEntryOficios,
   createDefaultGerenciasCatalog,
   deriveAnalystInitials,
   extractStateCodeFromOficio,
   formatCedulaWithDots,
   normalizeAnalystInitials,
   resolveGerenciaForOficio,
+  type OficioDocumentType,
   type RuralidadFormEntry,
 } from '@ruralidad/shared';
 import { useOptionalAuth } from '../../context/AuthContext';
@@ -16,6 +18,7 @@ import {
   downloadOficioPdfLazy,
   generateOficioPdfBlobLazy,
 } from '../../pdf/oficioPdfClient';
+import { getOficioTemplate } from '../../pdf/oficioTemplates';
 import { useGerenciasCatalog } from '../../queries/useRuralidadQueries';
 import {
   getAnalystInitialsForUser,
@@ -30,21 +33,22 @@ export interface OficioPdfModalProps {
   entry: RuralidadFormEntry | null;
   folderId?: string | null;
   loadingEntry?: boolean;
+  initialDocType?: OficioDocumentType;
   onClose: () => void;
   onOpenGerencias?: (stateCode: string) => void;
 }
 
 /**
- * Modal de vista previa y descarga del Oficio PDF de Constancia de Ruralidad INE.
- * Selecciona automáticamente la gerencia según el prefijo `CC-` del N° de Oficio,
- * aplica respaldo a Sede Central (`01`) si la entidad aún no tiene firmante configurado
- * y recuerda las iniciales en minúsculas por usuario analista.
+ * Modal de vista previa y descarga de Oficios PDF (Rural y preparativo No Rural).
+ * Clasifica automáticamente los períodos aprobados, selecciona la gerencia desde el prefijo `CC-`,
+ * aplica respaldo a Sede Central (`01`) y recuerda las iniciales por usuario analista.
  */
 export function OficioPdfModal({
   open,
   entry,
   folderId,
   loadingEntry = false,
+  initialDocType,
   onClose,
   onOpenGerencias,
 }: OficioPdfModalProps) {
@@ -52,6 +56,10 @@ export function OficioPdfModal({
   const { pushToast } = useToast();
   const catalogQuery = useGerenciasCatalog(open ? folderId : null);
 
+  const allPeriodos = entry?.mergedPayload?.periodos ?? entry?.entryPayload?.periodos ?? [];
+  const classification = useMemo(() => classifyEntryOficios(allPeriodos), [allPeriodos]);
+
+  const [selectedDocType, setSelectedDocType] = useState<OficioDocumentType>('RURAL');
   const [selectedCode, setSelectedCode] = useState('01');
   const [analistaIniciales, setAnalistaIniciales] = useState('an');
   const [emissionDate, setEmissionDate] = useState<Date>(() => new Date());
@@ -71,7 +79,7 @@ export function OficioPdfModal({
     setPreviewUrl(null);
   };
 
-  // Inicializar estado de sesión del modal al abrir o cambiar de solicitud
+  // Inicializar estado de sesión del modal al abrir o cambiar de solicitud / plantilla inicial
   useEffect(() => {
     if (!open) {
       revokePreviewUrl();
@@ -81,7 +89,24 @@ export function OficioPdfModal({
     setEmissionDate(new Date());
     setSelectedCode(extractStateCodeFromOficio(entry?.resolutionPayload?.numero_oficio));
     setAnalistaIniciales(getAnalystInitialsForUser(user?.username));
-  }, [open, entry?.id, entry?.resolutionPayload?.numero_oficio, user?.username]);
+
+    const requestedValid =
+      initialDocType === 'NO_RURAL'
+        ? classification.hasNoRural
+        : initialDocType === 'RURAL'
+          ? classification.hasRural
+          : false;
+    setSelectedDocType(requestedValid && initialDocType ? initialDocType : classification.defaultType);
+  }, [
+    open,
+    entry?.id,
+    entry?.resolutionPayload?.numero_oficio,
+    user?.username,
+    initialDocType,
+    classification.defaultType,
+    classification.hasRural,
+    classification.hasNoRural,
+  ]);
 
   // Cierre accesible por Escape y bloqueo de scroll del fondo
   useEffect(() => {
@@ -109,6 +134,8 @@ export function OficioPdfModal({
   }, []);
 
   const records = catalogQuery.data?.records ?? FALLBACK_CATALOG;
+  const activeTemplate = getOficioTemplate(selectedDocType);
+  const isTemplateReady = activeTemplate.implemented;
 
   const resolvedGerencia = useMemo(
     () => resolveGerenciaForOficio(selectedCode, records),
@@ -124,13 +151,21 @@ export function OficioPdfModal({
       entry,
       gerencia: resolvedGerencia,
       analistaIniciales: effectiveAnalystInitials,
+      docType: selectedDocType,
       emissionDate,
     });
-  }, [entry, resolvedGerencia, effectiveAnalystInitials, emissionDate]);
+  }, [entry, resolvedGerencia, effectiveAnalystInitials, selectedDocType, emissionDate]);
 
-  // Regenerar vista previa PDF con debounce ligero al cambiar entidad o iniciales
+  // Regenerar vista previa PDF solo cuando la plantilla seleccionada está implementada
   useEffect(() => {
     if (!open || !pdfInput || loadingEntry || catalogQuery.isLoading) {
+      return;
+    }
+
+    if (!isTemplateReady) {
+      revokePreviewUrl();
+      setGenerating(false);
+      setPreviewError(null);
       return;
     }
 
@@ -163,7 +198,7 @@ export function OficioPdfModal({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, pdfInput, loadingEntry, catalogQuery.isLoading, retryTick]);
+  }, [open, pdfInput, loadingEntry, catalogQuery.isLoading, isTemplateReady, retryTick]);
 
   if (!open) return null;
 
@@ -182,7 +217,7 @@ export function OficioPdfModal({
   };
 
   const handleDownload = async () => {
-    if (!pdfInput) return;
+    if (!pdfInput || !isTemplateReady) return;
     setDownloading(true);
     try {
       saveAnalystInitialsForUser(user?.username, effectiveAnalystInitials);
@@ -201,6 +236,7 @@ export function OficioPdfModal({
   const numeroOficio = entry?.resolutionPayload?.numero_oficio || '—';
   const applicantName = entry?.entryPayload?.nombres_apellidos || 'Solicitud aprobada';
   const applicantCedula = formatCedulaWithDots(entry?.entryPayload?.cedula || '');
+  const showDocTypeBar = classification.isMixed || classification.hasNoRural;
 
   return (
     <div
@@ -233,6 +269,57 @@ export function OficioPdfModal({
             <X size={16} />
           </button>
         </div>
+
+        {showDocTypeBar ? (
+          <div className={styles.docTypeBar}>
+            <div className={styles.docTypeTabs} role="tablist" aria-label="Tipo de oficio">
+              {classification.hasRural ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedDocType === 'RURAL'}
+                  className={`${styles.docTypeTab} ${
+                    selectedDocType === 'RURAL' ? styles.docTypeTabActive : ''
+                  }`}
+                  onClick={() => setSelectedDocType('RURAL')}
+                  data-testid="pdf-doctype-tab-RURAL"
+                >
+                  <span>Oficio Rural</span>
+                  <span className={`${styles.docTypeCount} tabular`}>
+                    ({classification.ruralPeriodos.length})
+                  </span>
+                </button>
+              ) : null}
+
+              {classification.hasNoRural ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedDocType === 'NO_RURAL'}
+                  className={`${styles.docTypeTab} ${
+                    selectedDocType === 'NO_RURAL' ? styles.docTypeTabActive : ''
+                  }`}
+                  onClick={() => setSelectedDocType('NO_RURAL')}
+                  data-testid="pdf-doctype-tab-NO_RURAL"
+                >
+                  <span>Oficio No Rural</span>
+                  <span className={`${styles.docTypeCount} tabular`}>
+                    ({classification.noRuralPeriodos.length})
+                  </span>
+                  {!getOficioTemplate('NO_RURAL').implemented ? (
+                    <span className={styles.soonBadge}>Próximamente</span>
+                  ) : null}
+                </button>
+              ) : null}
+            </div>
+
+            <span className={styles.docTypeHint}>
+              {classification.isMixed
+                ? 'Solicitud mixta: cada oficio incluye únicamente sus ubicaciones dictaminadas.'
+                : 'Solicitud con ubicaciones dictaminadas como No (Urbano).'}
+            </span>
+          </div>
+        ) : null}
 
         <div className={styles.toolbar}>
           <div className={styles.controlsGroup}>
@@ -294,12 +381,19 @@ export function OficioPdfModal({
             <button
               type="button"
               className={`${styles.btn} ${styles.btnPrimary}`}
-              disabled={!pdfInput || loadingEntry || downloading}
+              disabled={!pdfInput || loadingEntry || downloading || !isTemplateReady}
+              title={!isTemplateReady ? 'Plantilla de Oficio No Rural próximamente' : undefined}
               onClick={() => void handleDownload()}
               data-testid="pdf-modal-download-btn"
             >
               <Download size={15} />
-              <span>{downloading ? 'Generando...' : 'Descargar PDF'}</span>
+              <span>
+                {!isTemplateReady
+                  ? 'Próximamente'
+                  : downloading
+                    ? 'Generando...'
+                    : 'Descargar PDF'}
+              </span>
             </button>
           </div>
         </div>
@@ -338,7 +432,87 @@ export function OficioPdfModal({
         </div>
 
         <div className={styles.previewArea}>
-          {loadingEntry || catalogQuery.isLoading || (generating && !previewUrl) ? (
+          {loadingEntry || catalogQuery.isLoading ? (
+            <div className={styles.stateBox}>
+              <Loader2 size={24} className={styles.spin} />
+              <span>Preparando datos de la solicitud...</span>
+            </div>
+          ) : !isTemplateReady ? (
+            <div className={styles.comingSoonWrap} data-testid="pdf-coming-soon-panel">
+              <div className={styles.comingSoonCard}>
+                <div className={styles.comingSoonHead}>
+                  <div>
+                    <span className={styles.comingSoonPill}>
+                      <Clock size={13} />
+                      <span>Próximamente</span>
+                    </span>
+                    <h4 className={styles.comingSoonTitle}>{activeTemplate.label} en preparación</h4>
+                  </div>
+                </div>
+
+                <p className={styles.comingSoonText}>
+                  La plantilla oficial del <strong>{activeTemplate.label}</strong> estará disponible
+                  próximamente. Los datos del solicitante, la gerencia firmante y las ubicaciones
+                  dictaminadas como <strong>No (Urbano)</strong> ya están preparados para su emisión.
+                </p>
+
+                <div className={styles.comingSoonMeta}>
+                  <div>
+                    <span className={styles.comingSoonMetaLabel}>N° de Oficio</span>
+                    <span className={`${styles.comingSoonMetaValue} mono`}>{numeroOficio}</span>
+                  </div>
+                  <div>
+                    <span className={styles.comingSoonMetaLabel}>Firmante resuelto</span>
+                    <span className={styles.comingSoonMetaValue}>
+                      {resolvedGerencia.firmanteNombre} ({resolvedGerencia.ciudad})
+                    </span>
+                  </div>
+                  <div>
+                    <span className={styles.comingSoonMetaLabel}>Código de archivo</span>
+                    <span className={`${styles.comingSoonMetaValue} mono`}>
+                      {pdfInput?.codigoReferencia || '—'}
+                    </span>
+                  </div>
+                </div>
+
+                {classification.noRuralPeriodos.length > 0 ? (
+                  <div className={styles.comingSoonTableWrap}>
+                    <table className={styles.comingSoonTable}>
+                      <thead>
+                        <tr>
+                          <th>Centro Poblado</th>
+                          <th>Entidad / Municipio</th>
+                          <th>Población</th>
+                          <th>Censo</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {classification.noRuralPeriodos.map((p, idx) => (
+                          <tr key={`${p.centro_poblado}-${p.anio_inicio}-${idx}`}>
+                            <td>
+                              <strong>{p.centro_poblado}</strong>
+                            </td>
+                            <td>
+                              <div>{p.estado}</div>
+                              <div className={styles.comingSoonSub}>
+                                {p.municipio} · {p.parroquia}
+                              </div>
+                            </td>
+                            <td className="tabular">
+                              {typeof p.poblacion === 'number'
+                                ? `${p.poblacion.toLocaleString('es-VE')} hab.`
+                                : '—'}
+                            </td>
+                            <td className="tabular">{p.censo || '2011'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : generating && !previewUrl ? (
             <div className={styles.stateBox}>
               <Loader2 size={24} className={styles.spin} />
               <span>Generando documento oficial en formato carta...</span>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -341,5 +341,61 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
     await screen.findByText(/Sin oficio \(descartada\)/i);
     expect(screen.queryByTestId('open-pdf-preview-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('download-pdf-direct-btn')).not.toBeInTheDocument();
+  });
+
+  it('en solicitudes selladas con períodos No Rural muestra el acceso a Oficio No Rural (Próximamente) y abre el modal en esa pestaña', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
+      tableId: 'tbl-g',
+      shortCode: 'Ger1',
+      tableName: 'gerencias-oficio.json',
+      isPersisted: true,
+      records: createDefaultGerenciasCatalog(),
+    });
+
+    vi.spyOn(ruralidadApi, 'getEntry').mockResolvedValue({
+      ...SAMPLE_ENTRY,
+      status: 'VALID',
+      resolvedAt: '2026-11-26T12:00:00.000Z',
+      resolutionPayload: {
+        numero_oficio: '01-0000010',
+        observaciones: '',
+        periodos: [
+          { es_rural: true, poblacion: 850, censo: '2011' },
+          { es_rural: false, poblacion: 45000, censo: '2011' },
+        ],
+      },
+      mergedPayload: {
+        ...SAMPLE_ENTRY.entryPayload,
+        numero_oficio: '01-0000010',
+        periodos: [
+          {
+            ...SAMPLE_ENTRY.entryPayload.periodos[0],
+            centro_poblado: 'Machurucuto',
+            es_rural: true,
+            poblacion: 850,
+            censo: '2011',
+          },
+          {
+            ...SAMPLE_ENTRY.entryPayload.periodos[0],
+            centro_poblado: 'Guatire',
+            es_rural: false,
+            poblacion: 45000,
+            censo: '2011',
+          },
+        ],
+      },
+    });
+
+    renderDetail();
+    const noRuralBtn = await screen.findByTestId('open-pdf-norural-btn');
+    expect(noRuralBtn).toHaveTextContent(/No Rural/i);
+    expect(noRuralBtn).toHaveTextContent(/Próximamente/i);
+    expect(screen.getByTestId('download-pdf-direct-btn')).toBeEnabled();
+
+    await user.click(noRuralBtn);
+    const panel = await screen.findByTestId('pdf-coming-soon-panel');
+    expect(within(panel).getByText('Guatire')).toBeInTheDocument();
+    expect(within(panel).queryByText('Machurucuto')).not.toBeInTheDocument();
   });
 });

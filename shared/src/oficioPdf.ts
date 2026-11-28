@@ -1,7 +1,30 @@
 import { getIneStateByCode, INE_STATES, padStateCode } from './ineStates.js';
+import type { PeriodoCombinado } from './types.js';
+
+/** Tipos de oficio oficial emitidos para solicitudes aprobadas (`VALID`). */
+export type OficioDocumentType = 'RURAL' | 'NO_RURAL';
+
+/** Clasificación de períodos de una solicitud aprobada para emitir Oficio Rural y/o No Rural. */
+export interface EntryOficiosClassification {
+  ruralPeriodos: PeriodoCombinado[];
+  noRuralPeriodos: PeriodoCombinado[];
+  hasRural: boolean;
+  hasNoRural: boolean;
+  isMixed: boolean;
+  defaultType: OficioDocumentType;
+}
 
 /** Nombre canónico del archivo/tabla JSON en la carpeta `solicitudes` de monolith-backend. */
 export const DEFAULT_OFICIO_CONFIG_TABLE_NAME = 'gerencias-oficio.json';
+
+/** ShortCode por defecto de la tabla `gerencias-oficio.json` en monolith-backend (`/t/Pr2Yy8k946`). */
+export const DEFAULT_OFICIO_CONFIG_SHORT_CODE = 'Pr2Yy8k946';
+
+/** ShortCode por defecto del logo institucional INE en monolith-backend (`/i/EvhfbFeTqd` — `logo-ine.jpg`). */
+export const DEFAULT_INE_LOGO_SHORT_CODE = 'EvhfbFeTqd';
+
+/** ShortCode por defecto de la marca de agua institucional INE en monolith-backend (`/i/CvLpgTgBVE` — `INE.png`). */
+export const DEFAULT_INE_WATERMARK_SHORT_CODE = 'CvLpgTgBVE';
 
 /** Código INE de la Sede Central (Distrito Capital / Caracas), usado además como respaldo oficial. */
 export const DEFAULT_SEDE_CENTRAL_CODE = '01';
@@ -366,9 +389,64 @@ export function formatCedulaWithDots(rawCedula: string): string {
   return `${prefix}${formatted}`;
 }
 
-/** Genera el nombre oficial del archivo PDF descargado (`Oficio_<num>_CI<digitos>.pdf`, idéntico a `pdf-v2`). */
-export function buildOficioPdfFilename(numeroOficio: string, cedula: string): string {
+/**
+ * Clasifica los períodos de una solicitud en Rural (`es_rural === true`) y No Rural (`es_rural === false`)
+ * en una sola pasada. Si ningún período trae `es_rural` booleano (datos heredados), se tratan como Rural.
+ */
+export function classifyEntryOficios(
+  periodos?: readonly PeriodoCombinado[] | null
+): EntryOficiosClassification {
+  const list = Array.isArray(periodos) ? periodos : [];
+  const ruralPeriodos: PeriodoCombinado[] = [];
+  const noRuralPeriodos: PeriodoCombinado[] = [];
+  let hasExplicitClassification = false;
+
+  for (const item of list) {
+    if (item.es_rural === true) {
+      hasExplicitClassification = true;
+      ruralPeriodos.push(item);
+    } else if (item.es_rural === false) {
+      hasExplicitClassification = true;
+      noRuralPeriodos.push(item);
+    }
+  }
+
+  if (!hasExplicitClassification && list.length > 0) {
+    ruralPeriodos.push(...list);
+  }
+
+  const hasRural = ruralPeriodos.length > 0;
+  const hasNoRural = noRuralPeriodos.length > 0;
+  const isMixed = hasRural && hasNoRural;
+  const defaultType: OficioDocumentType = hasRural || !hasNoRural ? 'RURAL' : 'NO_RURAL';
+
+  return {
+    ruralPeriodos,
+    noRuralPeriodos,
+    hasRural,
+    hasNoRural,
+    isMixed,
+    defaultType,
+  };
+}
+
+/** Devuelve los períodos correspondientes a una plantilla específica (`RURAL` o `NO_RURAL`). */
+export function getPeriodosForOficioType(
+  periodos: readonly PeriodoCombinado[] | null | undefined,
+  docType: OficioDocumentType
+): PeriodoCombinado[] {
+  const classified = classifyEntryOficios(periodos);
+  return docType === 'NO_RURAL' ? classified.noRuralPeriodos : classified.ruralPeriodos;
+}
+
+/** Genera el nombre oficial del archivo PDF descargado según tipo de oficio (`RURAL` o `NO_RURAL`). */
+export function buildOficioPdfFilename(
+  numeroOficio: string,
+  cedula: string,
+  docType: OficioDocumentType = 'RURAL'
+): string {
   const safeOficio = (numeroOficio || '').replace(/[^a-zA-Z0-9-]/g, '').trim() || 'Oficio';
   const digits = (cedula || '').replace(/\D/g, '').trim() || 'SN';
-  return `Oficio_${safeOficio}_CI${digits}.pdf`;
+  const prefix = docType === 'NO_RURAL' ? 'Oficio_NoRural' : 'Oficio';
+  return `${prefix}_${safeOficio}_CI${digits}.pdf`;
 }

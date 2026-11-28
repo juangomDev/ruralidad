@@ -2,6 +2,9 @@ import {
   DEFAULT_DPT_ROOT_ID,
   DEFAULT_DPT_SHORT_CODE,
   DEFAULT_FORM_SLUG,
+  DEFAULT_INE_LOGO_SHORT_CODE,
+  DEFAULT_INE_WATERMARK_SHORT_CODE,
+  DEFAULT_OFICIO_CONFIG_SHORT_CODE,
   DEFAULT_OFICIO_CONFIG_TABLE_NAME,
   normalizeApiBaseUrl,
 } from '@ruralidad/shared';
@@ -14,6 +17,8 @@ export interface AnalystAppEnv {
   basePath: string;
   oficioConfigTableName: string;
   oficioConfigShortCode: string;
+  ineLogoShortCode: string;
+  ineWatermarkShortCode: string;
 }
 
 /**
@@ -31,5 +36,13 @@ export const appEnv: AnalystAppEnv = {
   oficioConfigTableName: (
     import.meta.env.VITE_OFICIO_CONFIG_TABLE_NAME || DEFAULT_OFICIO_CONFIG_TABLE_NAME
   ).trim(),
-  oficioConfigShortCode: (import.meta.env.VITE_OFICIO_CONFIG_SHORT_CODE || '').trim(),
+  oficioConfigShortCode: (
+    import.meta.env.VITE_OFICIO_CONFIG_SHORT_CODE ?? DEFAULT_OFICIO_CONFIG_SHORT_CODE
+  ).trim(),
+  ineLogoShortCode: (
+    import.meta.env.VITE_INE_LOGO_SHORT_CODE ?? DEFAULT_INE_LOGO_SHORT_CODE
+  ).trim(),
+  ineWatermarkShortCode: (
+    import.meta.env.VITE_INE_WATERMARK_SHORT_CODE ?? DEFAULT_INE_WATERMARK_SHORT_CODE
+  ).trim(),
 };

@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest';
 import {
   buildArchivoReferenceCode,
   buildOficioPdfFilename,
+  classifyEntryOficios,
   createDefaultGerenciasCatalog,
   deriveAnalystInitials,
   deriveSignerInitials,
   extractStateCodeFromOficio,
   formatCedulaWithDots,
   formatSpanishLongDate,
+  getPeriodosForOficioType,
   mergeGerenciasCatalog,
   resolveGerenciaForOficio,
 } from '../src/oficioPdf';
@@ -81,11 +83,54 @@ describe('oficioPdf: Catálogo de Gerencias, Resolución por Estado y Formatos',
     expect(formatSpanishLongDate(fixedDate)).toBe('28 de noviembre de 2026');
   });
 
-  it('formatea cédulas con puntos de miles y genera el nombre oficial del PDF', () => {
+  it('formatea cédulas con puntos de miles y genera el nombre oficial del PDF según tipo de oficio', () => {
     expect(formatCedulaWithDots('V-24087712')).toBe('V-24.087.712');
     expect(formatCedulaWithDots('E-14224143')).toBe('E-14.224.143');
     expect(buildOficioPdfFilename('15-0039640', 'V-14.224.143')).toBe(
       'Oficio_15-0039640_CI14224143.pdf'
     );
+    expect(buildOficioPdfFilename('15-0039640', 'V-14.224.143', 'RURAL')).toBe(
+      'Oficio_15-0039640_CI14224143.pdf'
+    );
+    expect(buildOficioPdfFilename('15-0039640', 'V-14.224.143', 'NO_RURAL')).toBe(
+      'Oficio_NoRural_15-0039640_CI14224143.pdf'
+    );
+  });
+
+  it('clasifica períodos en Rural, No Rural o Mixta en una sola pasada y filtra por tipo de oficio', () => {
+    const basePeriodo = {
+      anio_inicio: 2018,
+      anio_culminacion: 2022,
+      estado: 'Miranda',
+      municipio: 'Pedro Gual',
+      parroquia: 'Machurucuto',
+      institucion_educativa: 'U.E. Prueba',
+      censo: '2011' as const,
+    };
+
+    const mixed = classifyEntryOficios([
+      { ...basePeriodo, centro_poblado: 'Machurucuto', es_rural: true, poblacion: 845 },
+      { ...basePeriodo, centro_poblado: 'San José de Río Chico', es_rural: false, poblacion: 3120 },
+    ]);
+    expect(mixed.hasRural).toBe(true);
+    expect(mixed.hasNoRural).toBe(true);
+    expect(mixed.isMixed).toBe(true);
+    expect(mixed.defaultType).toBe('RURAL');
+    expect(mixed.ruralPeriodos.map((p) => p.centro_poblado)).toEqual(['Machurucuto']);
+    expect(mixed.noRuralPeriodos.map((p) => p.centro_poblado)).toEqual(['San José de Río Chico']);
+
+    const onlyNoRural = classifyEntryOficios([
+      { ...basePeriodo, centro_poblado: 'Los Teques', es_rural: false, poblacion: 250000 },
+    ]);
+    expect(onlyNoRural.hasRural).toBe(false);
+    expect(onlyNoRural.hasNoRural).toBe(true);
+    expect(onlyNoRural.isMixed).toBe(false);
+    expect(onlyNoRural.defaultType).toBe('NO_RURAL');
+
+    const legacyUnclassified = [
+      { ...basePeriodo, centro_poblado: 'Caserío Histórico' },
+    ];
+    expect(getPeriodosForOficioType(legacyUnclassified, 'RURAL')).toHaveLength(1);
+    expect(getPeriodosForOficioType(legacyUnclassified, 'NO_RURAL')).toHaveLength(0);
   });
 });

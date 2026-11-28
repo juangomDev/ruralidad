@@ -1,23 +1,35 @@
 import {
   buildArchivoReferenceCode,
   buildOficioPdfFilename,
+  classifyEntryOficios,
+  getPeriodosForOficioType,
+  type OficioDocumentType,
   type ResolvedGerenciaOficio,
   type RuralidadFormEntry,
 } from '@ruralidad/shared';
-import type { OficioPdfInput } from './buildOficioPdf';
+import { getOficioTemplate, OficioTemplateNotImplementedError } from './oficioTemplates';
+import { loadOficioPdfAssets } from './pdfAssetsLoader';
+import type { OficioPdfInput } from './pdfLayoutPrimitives';
 
-/** Construye la entrada tipada del motor PDF combinando la solicitud sellada con la gerencia vigente. */
+/**
+ * Construye la entrada tipada del motor PDF combinando la solicitud sellada con la gerencia vigente
+ * y filtrando los períodos que corresponden al tipo de oficio (`RURAL` o `NO_RURAL`).
+ */
 export function buildOficioPdfInput(params: {
   entry: RuralidadFormEntry;
   gerencia: ResolvedGerenciaOficio;
   analistaIniciales: string;
+  docType?: OficioDocumentType;
   emissionDate?: Date;
 }): OficioPdfInput {
-  const { entry, gerencia, analistaIniciales, emissionDate = new Date() } = params;
-  const periodos = entry.mergedPayload?.periodos ?? entry.entryPayload?.periodos ?? [];
+  const { entry, gerencia, analistaIniciales, docType, emissionDate = new Date() } = params;
+  const allPeriodos = entry.mergedPayload?.periodos ?? entry.entryPayload?.periodos ?? [];
+  const resolvedDocType = docType ?? classifyEntryOficios(allPeriodos).defaultType;
+  const periodos = getPeriodosForOficioType(allPeriodos, resolvedDocType);
   const numeroOficio = entry.resolutionPayload?.numero_oficio || '01-0000001';
 
   return {
+    docType: resolvedDocType,
     numeroOficio,
     ciudad: gerencia.ciudad,
     fechaEmision: emissionDate,
@@ -37,18 +49,28 @@ export function buildOficioPdfInput(params: {
 }
 
 /**
- * Genera el `Blob` del Oficio PDF cargando `jspdf` y los assets INE en un chunk diferido
- * (`import()` dinámico) para no aumentar el bundle inicial de `web-analista`.
+ * Genera el `Blob` del Oficio PDF cargando únicamente la plantilla solicitada en un chunk diferido
+ * y descargando/cacheando las imágenes institucionales desde `monolith-backend` (`/i/:shortCode`).
  */
 export async function generateOficioPdfBlobLazy(input: OficioPdfInput): Promise<Blob> {
-  const { buildOficioPdfBlob } = await import('./buildOficioPdf');
-  return buildOficioPdfBlob(input);
+  const docType: OficioDocumentType = input.docType ?? 'RURAL';
+  const template = getOficioTemplate(docType);
+  if (!template.implemented) {
+    throw new OficioTemplateNotImplementedError(docType);
+  }
+
+  const [buildBlob, assets] = await Promise.all([
+    template.loadBuilder(),
+    input.assets ? Promise.resolve(input.assets) : loadOficioPdfAssets(),
+  ]);
+  return buildBlob({ ...input, docType, assets });
 }
 
-/** Genera y dispara la descarga del archivo `Oficio_<num>_CI<cedula>.pdf` en el navegador. */
+/** Genera y dispara la descarga del archivo PDF oficial en el navegador. */
 export async function downloadOficioPdfLazy(input: OficioPdfInput): Promise<string> {
-  const blob = await generateOficioPdfBlobLazy(input);
-  const filename = buildOficioPdfFilename(input.numeroOficio, input.solicitanteCedula);
+  const docType: OficioDocumentType = input.docType ?? 'RURAL';
+  const blob = await generateOficioPdfBlobLazy({ ...input, docType });
+  const filename = buildOficioPdfFilename(input.numeroOficio, input.solicitanteCedula, docType);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
