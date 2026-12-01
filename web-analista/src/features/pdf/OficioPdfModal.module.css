@@ -471,6 +471,79 @@
   font-weight: 600;
 }
 
+.populationInputPanel {
+  flex: 0 0 auto;
+  max-height: 235px;
+  overflow-y: auto;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--ledger-border);
+  background: var(--ledger-paper);
+}
+
+.populationInputHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.populationInputHeader h4 {
+  margin: 0;
+  color: var(--ledger-ink);
+  font-size: 13px;
+}
+
+.populationInputHeader p,
+.populationInputHint {
+  margin: 3px 0 0;
+  color: var(--ledger-ink-tertiary);
+  font-size: 11.5px;
+}
+
+.populationInputHint {
+  color: var(--pending-amber);
+  text-align: right;
+}
+
+.populationInputTable {
+  min-width: 590px;
+}
+
+.populationInputRow {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) repeat(3, minmax(95px, 125px));
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--ledger-border-soft);
+  font-size: 11.5px;
+}
+
+.populationInputRow:first-child {
+  color: var(--ledger-ink-tertiary);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.populationInputRow .input {
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+}
+
+.populationEntity {
+  white-space: pre-line;
+  color: var(--ledger-ink);
+}
+
+.populationTotal {
+  text-align: right;
+  color: var(--ledger-ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .spin {
   animation: oficioSpin 0.9s linear infinite;
 }
@@ -493,9 +566,18 @@
   .header,
   .docTypeBar,
   .toolbar,
-  .metaBar {
+  .metaBar,
+  .populationInputPanel {
     padding-left: 14px;
     padding-right: 14px;
+  }
+
+  .populationInputPanel {
+    overflow-x: auto;
+  }
+
+  .populationInputHeader {
+    flex-direction: column;
   }
 
   .comingSoonMeta {

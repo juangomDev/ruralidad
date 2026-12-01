@@ -325,28 +325,6 @@
   flex-wrap: wrap;
 }
 
-.btnSoon {
-  background: var(--ledger-surface-soft);
-  border-color: var(--ledger-border);
-  color: var(--ledger-ink-secondary);
-}
-
-.btnSoon:hover:not(:disabled) {
-  background: var(--ledger-surface-inset);
-  color: var(--ledger-ink);
-  border-color: var(--ledger-border-strong);
-}
-
-.soonTag {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--pending-amber-soft);
-  color: var(--pending-amber);
-  border: 1px solid var(--pending-amber-border);
-}
-
 .btnPrimary {
   background: var(--ine-cobalt);
   border-color: var(--ine-cobalt);

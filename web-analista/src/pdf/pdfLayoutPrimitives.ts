@@ -15,7 +15,15 @@ export interface OficioPdfInput {
   codigoReferencia: string;
   piePagina: string;
   periodos: readonly PeriodoCombinado[];
+  noRuralPopulationRows?: readonly OficioNoRuralPopulationRow[];
   assets?: Partial<OficioPdfAssets>;
+}
+
+export interface OficioNoRuralPopulationRow {
+  id: string;
+  entidadFederal: string;
+  hombres: number;
+  mujeres: number;
 }
 
 export interface OficioPageMetrics {
@@ -130,7 +138,8 @@ export function drawRecipientBlock(
   metrics: OficioPageMetrics,
   nombre: string,
   cedulaFormateada: string,
-  startY = 220
+  startY = 220,
+  closingText = 'Presente.-'
 ): number {
   let y = startY;
   doc.setFont('helvetica', 'normal').setFontSize(fontPt(10));
@@ -142,7 +151,7 @@ export function drawRecipientBlock(
   doc.setFont('helvetica', 'normal').setFontSize(fontPt(10));
   doc.text(`C.I. N° ${cedulaFormateada}`, metrics.margen, y);
   y += 24;
-  doc.text('Presente.-', metrics.margen, y);
+  doc.text(closingText, metrics.margen, y);
   return y + 60;
 }
 

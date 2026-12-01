@@ -256,7 +256,7 @@ describe('OficioPdfModal', () => {
     });
   });
 
-  it('en solicitudes mixtas permite alternar entre Oficio Rural (filtrado a filas rurales) y Oficio No Rural (Próximamente)', async () => {
+  it('en solicitudes mixtas permite alternar a No Rural e ingresar datos temporales para su tabla', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-mixed');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
@@ -315,15 +315,37 @@ describe('OficioPdfModal', () => {
     });
 
     const noRuralTab = screen.getByTestId('pdf-doctype-tab-NO_RURAL');
-    expect(noRuralTab).toHaveTextContent(/Próximamente/i);
+    expect(noRuralTab).not.toHaveTextContent(/Próximamente/i);
     fireEvent.click(noRuralTab);
 
-    expect(await screen.findByTestId('pdf-coming-soon-panel')).toBeInTheDocument();
-    expect(screen.getByText('San José de Río Chico')).toBeInTheDocument();
+    expect(await screen.findByTestId('pdf-no-rural-population-inputs')).toBeInTheDocument();
     expect(screen.getByTestId('pdf-modal-download-btn')).toBeDisabled();
+
+    for (let index = 0; index < 3; index++) {
+      fireEvent.change(screen.getByTestId(`pdf-no-rural-men-${index}`), {
+        target: { value: String(index + 1) },
+      });
+      fireEvent.change(screen.getByTestId(`pdf-no-rural-women-${index}`), {
+        target: { value: String(index + 2) },
+      });
+    }
+
+    expect(screen.getByTestId('pdf-no-rural-total-0')).toHaveTextContent('3');
+    await waitFor(() => {
+      expect(pdfSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          docType: 'NO_RURAL',
+          periodos: [expect.objectContaining({ centro_poblado: 'San José de Río Chico' })],
+          noRuralPopulationRows: expect.arrayContaining([
+            expect.objectContaining({ hombres: 1, mujeres: 2 }),
+          ]),
+        })
+      );
+      expect(screen.getByTestId('pdf-preview-iframe')).toBeInTheDocument();
+    });
   });
 
-  it('en solicitudes 100% No Rural abre directamente la vista Próximamente sin invocar el generador PDF', async () => {
+  it('en solicitudes 100% No Rural exige datos temporales antes de generar el PDF', async () => {
     vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
       tableId: 'tbl-1',
       shortCode: 'Ger123',
@@ -350,18 +372,41 @@ describe('OficioPdfModal', () => {
       },
     };
 
-    renderWithProviders(
-      <OficioPdfModal
-        open={true}
-        entry={onlyNoRuralEntry}
-        folderId="folder-sol-1"
-        onClose={() => {}}
-      />
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const renderModal = (open: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <OficioPdfModal
+            open={open}
+            entry={onlyNoRuralEntry}
+            folderId="folder-sol-1"
+            onClose={() => {}}
+          />
+        </ToastProvider>
+      </QueryClientProvider>
     );
+    const { rerender } = render(renderModal(true));
 
-    expect(await screen.findByTestId('pdf-coming-soon-panel')).toBeInTheDocument();
-    expect(screen.getByText('Los Teques')).toBeInTheDocument();
+    expect(await screen.findByTestId('pdf-no-rural-population-inputs')).toBeInTheDocument();
     expect(screen.getByTestId('pdf-modal-download-btn')).toBeDisabled();
+    expect(pdfSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByTestId('pdf-no-rural-men-0'), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByTestId('pdf-no-rural-women-0'), {
+      target: { value: '6' },
+    });
+    expect(screen.getByTestId('pdf-no-rural-total-0')).toHaveTextContent('11');
+
+    rerender(renderModal(false));
+    rerender(renderModal(true));
+    await waitFor(() => {
+      expect(screen.getByTestId('pdf-no-rural-men-0')).toHaveValue(null);
+      expect(screen.getByTestId('pdf-no-rural-women-0')).toHaveValue(null);
+    });
     expect(pdfSpy).not.toHaveBeenCalled();
   });
 });

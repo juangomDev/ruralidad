@@ -18,6 +18,8 @@ import {
   downloadOficioPdfLazy,
   generateOficioPdfBlobLazy,
 } from '../../pdf/oficioPdfClient';
+import { buildNoRuralPopulationRowDescriptors } from '../../pdf/noRuralPopulationRows';
+import type { OficioNoRuralPopulationRow } from '../../pdf/pdfLayoutPrimitives';
 import { getOficioTemplate } from '../../pdf/oficioTemplates';
 import { useGerenciasCatalog } from '../../queries/useRuralidadQueries';
 import {
@@ -27,6 +29,24 @@ import {
 import styles from './OficioPdfModal.module.css';
 
 const FALLBACK_CATALOG = createDefaultGerenciasCatalog();
+
+interface NoRuralPopulationValues {
+  hombres: string;
+  mujeres: string;
+}
+
+function parsePopulationCount(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function isValidPopulationValues(values: NoRuralPopulationValues | undefined): boolean {
+  if (!values) return false;
+  const hombres = parsePopulationCount(values.hombres);
+  const mujeres = parsePopulationCount(values.mujeres);
+  return hombres !== null && mujeres !== null && Number.isSafeInteger(hombres + mujeres);
+}
 
 export interface OficioPdfModalProps {
   open: boolean;
@@ -39,7 +59,7 @@ export interface OficioPdfModalProps {
 }
 
 /**
- * Modal de vista previa y descarga de Oficios PDF (Rural y preparativo No Rural).
+ * Modal de vista previa y descarga de Oficios PDF (Rural y No Rural).
  * Clasifica automáticamente los períodos aprobados, selecciona la gerencia desde el prefijo `CC-`,
  * aplica respaldo a Sede Central (`01`) y recuerda las iniciales por usuario analista.
  */
@@ -68,6 +88,9 @@ export function OficioPdfModal({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
+  const [noRuralPopulationValues, setNoRuralPopulationValues] = useState<
+    Record<string, NoRuralPopulationValues>
+  >({});
 
   const activeUrlRef = useRef<string | null>(null);
 
@@ -80,6 +103,10 @@ export function OficioPdfModal({
   };
 
   // Inicializar estado de sesión del modal al abrir o cambiar de solicitud / plantilla inicial
+  useEffect(() => {
+    setNoRuralPopulationValues({});
+  }, [open, entry?.id]);
+
   useEffect(() => {
     if (!open) {
       revokePreviewUrl();
@@ -136,6 +163,39 @@ export function OficioPdfModal({
   const records = catalogQuery.data?.records ?? FALLBACK_CATALOG;
   const activeTemplate = getOficioTemplate(selectedDocType);
   const isTemplateReady = activeTemplate.implemented;
+  const noRuralPopulationRowDescriptors = useMemo(
+    () => buildNoRuralPopulationRowDescriptors(classification.noRuralPeriodos),
+    [classification.noRuralPeriodos]
+  );
+  const noRuralPopulationComplete =
+    selectedDocType !== 'NO_RURAL' ||
+    (noRuralPopulationRowDescriptors.length > 0 &&
+      noRuralPopulationRowDescriptors.every((row) =>
+        isValidPopulationValues(noRuralPopulationValues[row.id])
+      ));
+  const noRuralPopulationRows = useMemo<OficioNoRuralPopulationRow[] | undefined>(() => {
+    if (
+      selectedDocType !== 'NO_RURAL' ||
+      noRuralPopulationRowDescriptors.length === 0 ||
+      !noRuralPopulationComplete
+    ) {
+      return undefined;
+    }
+
+    return noRuralPopulationRowDescriptors.map((row) => {
+      const values = noRuralPopulationValues[row.id] ?? { hombres: '', mujeres: '' };
+      return {
+        ...row,
+        hombres: parsePopulationCount(values.hombres) ?? 0,
+        mujeres: parsePopulationCount(values.mujeres) ?? 0,
+      };
+    });
+  }, [
+    noRuralPopulationComplete,
+    noRuralPopulationRowDescriptors,
+    noRuralPopulationValues,
+    selectedDocType,
+  ]);
 
   const resolvedGerencia = useMemo(
     () => resolveGerenciaForOficio(selectedCode, records),
@@ -147,14 +207,24 @@ export function OficioPdfModal({
 
   const pdfInput = useMemo(() => {
     if (!entry) return null;
-    return buildOficioPdfInput({
+    const input = buildOficioPdfInput({
       entry,
       gerencia: resolvedGerencia,
       analistaIniciales: effectiveAnalystInitials,
       docType: selectedDocType,
       emissionDate,
     });
-  }, [entry, resolvedGerencia, effectiveAnalystInitials, selectedDocType, emissionDate]);
+    return selectedDocType === 'NO_RURAL'
+      ? { ...input, noRuralPopulationRows }
+      : input;
+  }, [
+    entry,
+    resolvedGerencia,
+    effectiveAnalystInitials,
+    selectedDocType,
+    emissionDate,
+    noRuralPopulationRows,
+  ]);
 
   // Regenerar vista previa PDF solo cuando la plantilla seleccionada está implementada
   useEffect(() => {
@@ -163,6 +233,13 @@ export function OficioPdfModal({
     }
 
     if (!isTemplateReady) {
+      revokePreviewUrl();
+      setGenerating(false);
+      setPreviewError(null);
+      return;
+    }
+
+    if (!noRuralPopulationComplete) {
       revokePreviewUrl();
       setGenerating(false);
       setPreviewError(null);
@@ -198,7 +275,15 @@ export function OficioPdfModal({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, pdfInput, loadingEntry, catalogQuery.isLoading, isTemplateReady, retryTick]);
+  }, [
+    open,
+    pdfInput,
+    loadingEntry,
+    catalogQuery.isLoading,
+    isTemplateReady,
+    noRuralPopulationComplete,
+    retryTick,
+  ]);
 
   if (!open) return null;
 
@@ -217,7 +302,7 @@ export function OficioPdfModal({
   };
 
   const handleDownload = async () => {
-    if (!pdfInput || !isTemplateReady) return;
+    if (!pdfInput || !isTemplateReady || !noRuralPopulationComplete) return;
     setDownloading(true);
     try {
       saveAnalystInitialsForUser(user?.username, effectiveAnalystInitials);
@@ -381,8 +466,20 @@ export function OficioPdfModal({
             <button
               type="button"
               className={`${styles.btn} ${styles.btnPrimary}`}
-              disabled={!pdfInput || loadingEntry || downloading || !isTemplateReady}
-              title={!isTemplateReady ? 'Plantilla de Oficio No Rural próximamente' : undefined}
+              disabled={
+                !pdfInput ||
+                loadingEntry ||
+                downloading ||
+                !isTemplateReady ||
+                !noRuralPopulationComplete
+              }
+              title={
+                !isTemplateReady
+                  ? 'Plantilla de Oficio No Rural próximamente'
+                  : !noRuralPopulationComplete
+                    ? 'Completa los datos de hombres y mujeres para generar el PDF'
+                    : undefined
+              }
               onClick={() => void handleDownload()}
               data-testid="pdf-modal-download-btn"
             >
@@ -430,6 +527,99 @@ export function OficioPdfModal({
             </div>
           ) : null}
         </div>
+
+        {selectedDocType === 'NO_RURAL' ? (
+          <section
+            className={styles.populationInputPanel}
+            aria-labelledby="no-rural-population-title"
+            data-testid="pdf-no-rural-population-inputs"
+          >
+            <div className={styles.populationInputHeader}>
+              <div>
+                <h4 id="no-rural-population-title">Datos de población urbana</h4>
+                <p>Ingresa hombres y mujeres por nivel territorial. Estos datos no se guardan.</p>
+              </div>
+              {!noRuralPopulationComplete ? (
+                <span className={styles.populationInputHint} role="status">
+                  Completa todos los campos para generar la vista previa y el PDF.
+                </span>
+              ) : null}
+            </div>
+            <div
+              className={styles.populationInputTable}
+              role="table"
+              aria-label="Desglose de población por entidad territorial"
+            >
+              <div className={styles.populationInputRow} role="row">
+                <span role="columnheader">Entidad Federal</span>
+                <span role="columnheader">Hombres</span>
+                <span role="columnheader">Mujeres</span>
+                <span role="columnheader">Total</span>
+              </div>
+              {noRuralPopulationRowDescriptors.map((row, index) => {
+                const values = noRuralPopulationValues[row.id] ?? { hombres: '', mujeres: '' };
+                const hombres = parsePopulationCount(values.hombres);
+                const mujeres = parsePopulationCount(values.mujeres);
+                const total =
+                  hombres !== null && mujeres !== null
+                    ? (hombres + mujeres).toLocaleString('es-VE')
+                    : '—';
+
+                return (
+                  <div className={styles.populationInputRow} role="row" key={row.id}>
+                    <span className={styles.populationEntity}>{row.entidadFederal}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      className={styles.input}
+                      aria-label={`Hombres: ${row.entidadFederal.replace(/\n/g, ' ')}`}
+                      value={values.hombres}
+                      onChange={(event) => {
+                        const hombres = event.currentTarget.value;
+                        setNoRuralPopulationValues((current) => ({
+                          ...current,
+                          [row.id]: {
+                            ...(current[row.id] ?? { hombres: '', mujeres: '' }),
+                            hombres,
+                          },
+                        }));
+                      }}
+                      data-testid={`pdf-no-rural-men-${index}`}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      className={styles.input}
+                      aria-label={`Mujeres: ${row.entidadFederal.replace(/\n/g, ' ')}`}
+                      value={values.mujeres}
+                      onChange={(event) => {
+                        const mujeres = event.currentTarget.value;
+                        setNoRuralPopulationValues((current) => ({
+                          ...current,
+                          [row.id]: {
+                            ...(current[row.id] ?? { hombres: '', mujeres: '' }),
+                            mujeres,
+                          },
+                        }));
+                      }}
+                      data-testid={`pdf-no-rural-women-${index}`}
+                    />
+                    <output
+                      className={styles.populationTotal}
+                      data-testid={`pdf-no-rural-total-${index}`}
+                    >
+                      {total}
+                    </output>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         <div className={styles.previewArea}>
           {loadingEntry || catalogQuery.isLoading ? (
@@ -511,6 +701,10 @@ export function OficioPdfModal({
                   </div>
                 ) : null}
               </div>
+            </div>
+          ) : !noRuralPopulationComplete ? (
+            <div className={styles.stateBox}>
+              <span>Completa hombres y mujeres para cada nivel territorial para generar el PDF.</span>
             </div>
           ) : generating && !previewUrl ? (
             <div className={styles.stateBox}>

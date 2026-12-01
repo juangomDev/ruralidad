@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, CheckCircle2, Clock, Download, Eye, Lock, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Download, Eye, FileText, Lock, XCircle } from 'lucide-react';
 import {
   classifyEntryOficios,
   computeNextOficioNumber,
@@ -379,13 +379,12 @@ export function EntryDetailPage() {
                 {oficioClassification.hasNoRural ? (
                   <button
                     type="button"
-                    className={`${styles.btn} ${styles.btnSoon}`}
+                    className={styles.btn}
                     onClick={() => openPdfModalFor('NO_RURAL')}
                     data-testid="open-pdf-norural-btn"
                   >
-                    <Clock size={15} />
+                    <FileText size={15} />
                     <span>Oficio No Rural</span>
-                    <span className={styles.soonTag}>Próximamente</span>
                   </button>
                 ) : null}
                 {oficioClassification.hasRural ? (

@@ -343,7 +343,7 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
     expect(screen.queryByTestId('download-pdf-direct-btn')).not.toBeInTheDocument();
   });
 
-  it('en solicitudes selladas con períodos No Rural muestra el acceso a Oficio No Rural (Próximamente) y abre el modal en esa pestaña', async () => {
+  it('en solicitudes selladas con períodos No Rural muestra el acceso disponible e inicia su modal', async () => {
     const user = userEvent.setup();
     vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
       tableId: 'tbl-g',
@@ -390,12 +390,12 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
     renderDetail();
     const noRuralBtn = await screen.findByTestId('open-pdf-norural-btn');
     expect(noRuralBtn).toHaveTextContent(/No Rural/i);
-    expect(noRuralBtn).toHaveTextContent(/Próximamente/i);
+    expect(noRuralBtn).not.toHaveTextContent(/Próximamente/i);
     expect(screen.getByTestId('download-pdf-direct-btn')).toBeEnabled();
 
     await user.click(noRuralBtn);
-    const panel = await screen.findByTestId('pdf-coming-soon-panel');
-    expect(within(panel).getByText('Guatire')).toBeInTheDocument();
-    expect(within(panel).queryByText('Machurucuto')).not.toBeInTheDocument();
+    const panel = await screen.findByTestId('pdf-no-rural-population-inputs');
+    expect(within(panel).getByLabelText(/Hombres:.*Guatire/)).toBeInTheDocument();
+    expect(screen.getByTestId('pdf-modal-download-btn')).toBeDisabled();
   });
 });

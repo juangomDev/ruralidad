@@ -29,7 +29,7 @@ export interface OficioTemplateDescriptor {
 
 /**
  * Registro declarativo de plantillas de Oficios PDF con carga diferida independiente (`import()`).
- * Para activar el Oficio No Rural basta implementar `buildOficioNoRuralPdf.ts` y cambiar `implemented: true`.
+ * Las plantillas se activan independientemente y cargan su generador mediante `import()`.
  */
 export const OFICIO_TEMPLATES: Record<OficioDocumentType, OficioTemplateDescriptor> = {
   RURAL: {
@@ -43,7 +43,7 @@ export const OFICIO_TEMPLATES: Record<OficioDocumentType, OficioTemplateDescript
     type: 'NO_RURAL',
     label: 'Oficio No Rural',
     shortLabel: 'No Rural',
-    implemented: false,
+    implemented: true,
     loadBuilder: () => import('./buildOficioNoRuralPdf').then((m) => m.buildOficioNoRuralPdfBlob),
   },
 };

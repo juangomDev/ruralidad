@@ -1,32 +1,275 @@
 import type { jsPDF } from 'jspdf';
-import { OficioTemplateNotImplementedError } from './oficioTemplates';
-import type { OficioPdfInput } from './pdfLayoutPrimitives';
+import {
+  formatCedulaWithDots,
+  formatSpanishLongDate,
+} from '@ruralidad/shared';
+import type { OficioPdfAssets } from './pdfAssetsLoader';
+import {
+  createOficioLetterDoc,
+  drawArchiveFooter,
+  drawInstitutionalHeader,
+  drawOficioHeaderRight,
+  drawRecipientBlock,
+  drawSignatureBlock,
+  fontPt,
+  type OficioNoRuralPopulationRow,
+  type OficioPageMetrics,
+  type OficioPdfInput,
+} from './pdfLayoutPrimitives';
 
 export { OficioTemplateNotImplementedError } from './oficioTemplates';
 
-/**
- * Punto de extensión para el **Oficio No Rural** (períodos dictaminados con `es_rural === false`).
- *
- * Para activarlo:
- * 1. Reemplaza el cuerpo de esta función usando las primitivas ya disponibles en `./pdfLayoutPrimitives`:
- *    - `createOficioLetterDoc()`
- *    - `drawInstitutionalHeader(doc, metrics, input.assets)` (logo `EvhfbFeTqd` + marca de agua `CvLpgTgBVE`)
- *    - `drawOficioHeaderRight(doc, metrics, numeroOficio, ciudad, fechaEmisionTexto)`
- *    - `drawRecipientBlock(doc, metrics, nombre, cedulaFormateada)`
- *    - `drawSignatureBlock(doc, metrics, firmanteNombre, firmanteCargo, y)`
- *    - `drawArchiveFooter(doc, metrics, codigoRef, piePaginaLineas)`
- * 2. Cambia `implemented: true` en `OFICIO_TEMPLATES.NO_RURAL` dentro de `./oficioTemplates.ts`.
- */
-export function buildOficioNoRuralPdfDocument(_input: OficioPdfInput): jsPDF {
-  throw new OficioTemplateNotImplementedError('NO_RURAL');
+interface PreparedRow {
+  lines: string[];
+  total: number;
+  hombres: number;
+  mujeres: number;
+  height: number;
 }
 
-/** Genera el Oficio No Rural como `Blob` una vez implementado su trazado. */
+function validatePopulationRows(
+  rows: readonly OficioNoRuralPopulationRow[] | undefined
+): OficioNoRuralPopulationRow[] {
+  if (!rows || rows.length === 0) {
+    throw new Error('Debe ingresar los datos de hombres y mujeres para generar el Oficio No Rural.');
+  }
+
+  for (const row of rows) {
+    if (
+      !row.entidadFederal.trim() ||
+      !Number.isSafeInteger(row.hombres) ||
+      !Number.isSafeInteger(row.mujeres) ||
+      !Number.isSafeInteger(row.hombres + row.mujeres) ||
+      row.hombres < 0 ||
+      row.mujeres < 0
+    ) {
+      throw new Error('Los datos de población deben ser números enteros iguales o mayores que cero.');
+    }
+  }
+
+  return [...rows];
+}
+
+function formatPopulation(value: number): string {
+  return value.toLocaleString('es-VE');
+}
+
+function prepareRows(
+  doc: jsPDF,
+  metrics: OficioPageMetrics,
+  rows: readonly OficioNoRuralPopulationRow[]
+): PreparedRow[] {
+  const widths = [metrics.anchoUtil * 0.52, metrics.anchoUtil * 0.16, metrics.anchoUtil * 0.16, metrics.anchoUtil * 0.16];
+  const padding = 5;
+  const lineHeight = 12;
+
+  doc.setFont('helvetica', 'normal').setFontSize(fontPt(8));
+  return rows.map((row) => {
+    const lines = doc.splitTextToSize(row.entidadFederal, widths[0] - padding * 2) as string[];
+    return {
+      lines,
+      hombres: row.hombres,
+      mujeres: row.mujeres,
+      total: row.hombres + row.mujeres,
+      height: Math.max(25, lines.length * lineHeight + 10),
+    };
+  });
+}
+
+function drawPopulationTable(
+  doc: jsPDF,
+  metrics: OficioPageMetrics,
+  startY: number,
+  rows: readonly PreparedRow[],
+  assets?: Partial<OficioPdfAssets>
+): number {
+  const x = metrics.margen;
+  const widths = [metrics.anchoUtil * 0.52, metrics.anchoUtil * 0.16, metrics.anchoUtil * 0.16, metrics.anchoUtil * 0.16];
+  const headers = ['Entidad Federal', 'Total', 'Hombres', 'Mujeres'];
+  const headerHeight = 26;
+  const padding = 5;
+  const rowLimit = metrics.altoPagina - 125;
+  const continuationY = 145;
+  const segments: PreparedRow[][] = [];
+  let segment: PreparedRow[] = [];
+  let cursorY = startY + headerHeight;
+
+  for (const row of rows) {
+    if (segment.length > 0 && cursorY + row.height > rowLimit) {
+      segments.push(segment);
+      segment = [];
+      cursorY = continuationY + headerHeight;
+    }
+    segment.push(row);
+    cursorY += row.height;
+  }
+  segments.push(segment);
+
+  let lastBottomY = startY;
+  segments.forEach((currentRows, segmentIndex) => {
+    let y = startY;
+    if (segmentIndex > 0) {
+      doc.addPage();
+      drawInstitutionalHeader(doc, metrics, assets);
+      doc.setFont('helvetica', 'bold').setFontSize(fontPt(10));
+      doc.text('POBLACIÓN URBANA (CONTINUACIÓN)', metrics.anchoPagina / 2, 125, {
+        align: 'center',
+      });
+      y = continuationY;
+    }
+
+    const totalHeight = headerHeight + currentRows.reduce((sum, row) => sum + row.height, 0);
+    doc.setDrawColor(140, 140, 140);
+    doc.setLineWidth(0.5);
+    doc.setFillColor(242, 244, 247);
+    doc.rect(x, y, metrics.anchoUtil, headerHeight, 'FD');
+    doc.rect(x, y, metrics.anchoUtil, totalHeight);
+
+    let columnX = x;
+    for (let index = 0; index < widths.length - 1; index++) {
+      columnX += widths[index];
+      doc.line(columnX, y, columnX, y + totalHeight);
+    }
+    let borderY = y + headerHeight;
+    doc.line(x, borderY, x + metrics.anchoUtil, borderY);
+    currentRows.forEach((row) => {
+      borderY += row.height;
+      doc.line(x, borderY, x + metrics.anchoUtil, borderY);
+    });
+
+    doc.setFont('helvetica', 'bold').setFontSize(fontPt(8));
+    columnX = x;
+    headers.forEach((header, index) => {
+      const lines = doc.splitTextToSize(header, widths[index] - padding * 2) as string[];
+      doc.text(lines, columnX + padding, y + 17, {
+        maxWidth: widths[index] - padding * 2,
+      });
+      columnX += widths[index];
+    });
+
+    doc.setFont('helvetica', 'normal').setFontSize(fontPt(8));
+    let rowY = y + headerHeight;
+    currentRows.forEach((row) => {
+      const values = [
+        row.lines,
+        formatPopulation(row.total),
+        formatPopulation(row.hombres),
+        formatPopulation(row.mujeres),
+      ];
+      columnX = x;
+      values.forEach((value, index) => {
+        doc.text(value, columnX + padding, rowY + 16, {
+          maxWidth: widths[index] - padding * 2,
+          align: index === 0 ? 'left' : 'center',
+        });
+        columnX += widths[index];
+      });
+      rowY += row.height;
+    });
+    lastBottomY = y + totalHeight;
+  });
+
+  doc.setDrawColor(0, 0, 0);
+  return lastBottomY;
+}
+
+function uniqueText(values: readonly string[]): string {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].join(', ');
+}
+
+function drawFinalSection(
+  doc: jsPDF,
+  metrics: OficioPageMetrics,
+  startY: number,
+  input: OficioPdfInput,
+  assets?: Partial<OficioPdfAssets>
+): void {
+  const { margen, anchoUtil, altoPagina } = metrics;
+  doc.setFont('helvetica', 'normal').setFontSize(fontPt(7.5));
+  const noteLines = doc.splitTextToSize(
+    'NOTA: El INE determina la Ruralidad considerando la población del Centro Poblado al momento censal. Los casos con menos de 2.500 habitantes se consideran Rurales y los de 2.500 habitantes o más, Urbanos.',
+    anchoUtil
+  ) as string[];
+  const certificate =
+    'Certifico que el contenido de esta comunicación son datos oficiales elaborados por este Instituto Nacional de Estadística.';
+  const certificateLines = doc.splitTextToSize(certificate, anchoUtil) as string[];
+  const blockHeight = noteLines.length * 9 + certificateLines.length * 11 + 70;
+  let y = startY + 14;
+
+  if (y + blockHeight > altoPagina - 90) {
+    doc.addPage();
+    drawInstitutionalHeader(doc, metrics, assets);
+    y = 150;
+  }
+
+  doc.setFont('helvetica', 'normal').setFontSize(fontPt(7.5));
+  doc.text(noteLines, margen, y, { align: 'justify', maxWidth: anchoUtil });
+  y += noteLines.length * 9 + 12;
+  doc.setFontSize(fontPt(8.5));
+  doc.text(certificateLines, margen, y, { align: 'justify', maxWidth: anchoUtil });
+  y += certificateLines.length * 11 + 12;
+
+  drawSignatureBlock(doc, metrics, input.firmanteNombre, input.firmanteCargo, y, {
+    gapAfterAtentamente: 28,
+    gapAfterNombre: 10,
+  });
+
+  const footerLines = input.piePagina
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  drawArchiveFooter(doc, metrics, input.codigoReferencia, footerLines);
+}
+
+/** Genera el Oficio No Rural con los datos demográficos temporales ingresados por el analista. */
+export function buildOficioNoRuralPdfDocument(input: OficioPdfInput): jsPDF {
+  const populationRows = validatePopulationRows(input.noRuralPopulationRows);
+  const { doc, metrics } = createOficioLetterDoc();
+  const { anchoPagina, margen, anchoUtil } = metrics;
+  const assets = input.assets;
+  const nombre = input.solicitanteNombre.trim();
+  const cedula = formatCedulaWithDots(input.solicitanteCedula);
+  const numeroOficio = input.numeroOficio.trim() || '01-0000001';
+  const ciudad = input.ciudad.trim() || 'Caracas';
+  const fechaEmision = formatSpanishLongDate(input.fechaEmision);
+
+  drawInstitutionalHeader(doc, metrics, assets);
+  drawOficioHeaderRight(doc, metrics, numeroOficio, ciudad, fechaEmision);
+
+  let y = drawRecipientBlock(doc, metrics, nombre, cedula, 190, 'Su Despacho.-');
+  const saludo =
+    'Reciba primeramente un fraternal saludo Bolivariano, Chavista, Revolucionario y Socialista, extensivo a todo el valioso equipo que le acompaña en tan honorable labor, para facilitar a nuestro Gobierno y al Colectivo de Trabajadores y Trabajadoras la máxima eficiencia en el cumplimiento de los objetivos previstos en el Plan de la Patria y hacia un nuevo Estado de Justicia Social.';
+  doc.setFont('helvetica', 'normal').setFontSize(fontPt(8.5));
+  const saludoLines = doc.splitTextToSize(saludo, anchoUtil) as string[];
+  doc.text(saludoLines, margen, y, { align: 'justify', maxWidth: anchoUtil });
+  y += saludoLines.length * 13 + 8;
+
+  const parroquias = uniqueText(input.periodos.map((periodo) => periodo.parroquia));
+  const censos = uniqueText(input.periodos.map((periodo) => periodo.censo || ''));
+  const parroquiasText = parroquias || 'la parroquia correspondiente';
+  const censosText = censos ? `Censo ${censos}` : 'los datos censales disponibles';
+  const textoOficio = `Tengo el honor de dirigirme a usted en referencia a su solicitud de certificación de datos poblacionales. De acuerdo con el criterio de Certificado de Ruralidad del INE, los planteles asociados a esta solicitud se encuentran ubicados en ${parroquiasText}, por lo cual se emite un certificado de Población Urbana con base en ${censosText}, tomando en cuenta los años de ingreso a las Unidades Educativas.`;
+  const oficioLines = doc.splitTextToSize(textoOficio, anchoUtil) as string[];
+  doc.text(oficioLines, margen, y, { align: 'justify', maxWidth: anchoUtil });
+  y += oficioLines.length * 13 + 18;
+
+  doc.setFont('helvetica', 'bold').setFontSize(fontPt(9));
+  doc.text('POBLACIÓN URBANA', anchoPagina / 2, y, { align: 'center' });
+  y += 14;
+
+  const preparedRows = prepareRows(doc, metrics, populationRows);
+  const tableBottom = drawPopulationTable(doc, metrics, y, preparedRows, assets);
+  drawFinalSection(doc, metrics, tableBottom, input, assets);
+
+  return doc;
+}
+
+/** Genera el Oficio No Rural como `Blob`. */
 export function buildOficioNoRuralPdfBlob(input: OficioPdfInput): Blob {
   return buildOficioNoRuralPdfDocument(input).output('blob');
 }
 
-/** Genera el Oficio No Rural como `Uint8Array` una vez implementado su trazado. */
+/** Genera el Oficio No Rural como `Uint8Array`. */
 export function buildOficioNoRuralPdfBytes(input: OficioPdfInput): Uint8Array {
   return new Uint8Array(buildOficioNoRuralPdfDocument(input).output('arraybuffer'));
 }
