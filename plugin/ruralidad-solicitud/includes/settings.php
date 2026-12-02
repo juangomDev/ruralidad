@@ -95,7 +95,7 @@ function ruralidad_solicitud_register_settings() {
 		'api_base_url'   => array(
 			'label'       => 'URL Base del Backend',
 			'placeholder' => 'http://divulgacion.ine.gob.ve/api/v1',
-			'description' => 'URL base completa del backend (conserve el prefijo /api/v1 si el proxy inverso lo monta ahí).',
+			'description' => 'URL base del backend usada por WordPress para comunicarse con el servicio (conserve el prefijo /api/v1 si el proxy inverso lo monta ahí).',
 		),
 		'form_slug'      => array(
 			'label'       => 'Slug del Formulario',

@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { useDptCascade } from '../src/hooks/useDptCascade';
 
@@ -20,6 +21,45 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('plugin/useDptCascade: concurrencia y limpieza de cascada DPT', () => {
+  it('carga estados en StrictMode sin reutilizar una petición abortada durante la inicialización', async () => {
+    const response = createDeferred<Response>();
+    const fetcher = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('signal is aborted without reason', 'AbortError')),
+          { once: true }
+        );
+      });
+      return Promise.race([request, response.promise]);
+    });
+
+    const { result } = renderHook(
+      () =>
+        useDptCascade({
+          apiBaseUrl: 'http://divulgacion.ine.gob.ve/api/v1',
+          shortCode: 'LbSczxHwXc',
+          rootId: 'root-1',
+          fetcher: fetcher as unknown as typeof fetch,
+        }),
+      { wrapper: StrictMode }
+    );
+
+    await act(async () => {
+      response.resolve(
+        jsonResponse([{ id: 'st-15', name: 'Miranda', code: '15', father: 'root-1' }])
+      );
+      await response.promise;
+    });
+
+    await waitFor(() => {
+      expect(result.current.states.map((state) => state.name)).toEqual(['Miranda']);
+      expect(result.current.statesError).toBeNull();
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][1]?.signal).toBeUndefined();
+  });
+
   it('descarta respuestas lentas de un estado anterior cuando el usuario cambia rápido a otro estado', async () => {
     const slowMiranda = createDeferred<Response>();
     const fastLara = createDeferred<Response>();
