@@ -17,6 +17,7 @@ import { PeriodsLocationStep } from './PeriodsLocationStep';
 import { PersonalDataStep } from './PersonalDataStep';
 import { StepperHeader } from './StepperHeader';
 import { SubmissionSuccess } from './SubmissionSuccess';
+import { redirectToTelegram } from '../utils/telegram';
 
 export interface PluginMountConfig {
   apiBaseUrl: string;
@@ -211,6 +212,7 @@ export function RuralidadFormApp({ config, fetcher }: RuralidadFormAppProps) {
       });
       setSubmittedData({ result, payload });
       setPartialDraftWarning(null);
+      await redirectToTelegram(payload, result);
     } catch (err: unknown) {
       setSubmitError(err instanceof Error ? err.message : 'Error inesperado al enviar la solicitud.');
     } finally {
