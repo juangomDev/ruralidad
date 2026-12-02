@@ -19,7 +19,6 @@ define( 'RURALIDAD_SOLICITUD_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RURALIDAD_SOLICITUD_URL', plugin_dir_url( __FILE__ ) );
 
 require_once RURALIDAD_SOLICITUD_DIR . 'includes/settings.php';
-require_once RURALIDAD_SOLICITUD_DIR . 'includes/api-proxy.php';
 
 /**
  * Registra el script compilado del formulario sin encolarlo globalmente.
@@ -64,14 +63,8 @@ function ruralidad_solicitud_render_shortcode( $atts = array() ) {
 
 	wp_enqueue_script( 'ruralidad-solicitud-app' );
 
-	$configured_api = untrailingslashit( esc_url_raw( $saved['api_base_url'] ) );
-	$requested_api  = untrailingslashit( esc_url_raw( $merged['api'] ) );
-	$api_base_url   = $requested_api === $configured_api
-		? untrailingslashit( rest_url( 'ruralidad-solicitud/v1' ) )
-		: $requested_api;
-
 	$config = array(
-		'apiBaseUrl'   => $api_base_url,
+		'apiBaseUrl'   => untrailingslashit( esc_url_raw( $merged['api'] ) ),
 		'formSlug'     => sanitize_title( $merged['slug'] ),
 		'dptShortCode' => sanitize_text_field( $merged['dpt'] ),
 		'dptRootId'    => sanitize_text_field( $merged['dpt_root'] ),

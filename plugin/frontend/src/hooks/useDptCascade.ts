@@ -50,31 +50,29 @@ export function useDptCascade(options: UseDptCascadeOptions): UseDptCascadeResul
   const parishReqSeqRef = useRef(0);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setLoadingStates(true);
     setStatesError(null);
 
     client
-      .getStates()
+      .getStates(controller.signal)
       .then((rows) => {
-        if (active) {
+        if (!controller.signal.aborted) {
           setStates(rows);
         }
       })
       .catch((err: unknown) => {
-        if (active) {
+        if (!controller.signal.aborted) {
           setStatesError(err instanceof Error ? err.message : 'No se pudo cargar el catálogo de estados.');
         }
       })
       .finally(() => {
-        if (active) {
+        if (!controller.signal.aborted) {
           setLoadingStates(false);
         }
       });
 
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [client, reloadTick]);
 
   const reloadStates = useCallback(() => {
