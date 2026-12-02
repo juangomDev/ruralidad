@@ -141,9 +141,16 @@ function drawPopulationTable(
     columnX = x;
     headers.forEach((header, index) => {
       const lines = doc.splitTextToSize(header, widths[index] - padding * 2) as string[];
-      doc.text(lines, columnX + padding, y + 17, {
-        maxWidth: widths[index] - padding * 2,
-      });
+      if (index === 0) {
+        doc.text(lines, columnX + padding, y + 17, {
+          maxWidth: widths[index] - padding * 2,
+        });
+      } else {
+        doc.text(lines, columnX + widths[index] / 2, y + 17, {
+          maxWidth: widths[index] - padding * 2,
+          align: 'center',
+        });
+      }
       columnX += widths[index];
     });
 
@@ -158,10 +165,17 @@ function drawPopulationTable(
       ];
       columnX = x;
       values.forEach((value, index) => {
-        doc.text(value, columnX + padding, rowY + 16, {
-          maxWidth: widths[index] - padding * 2,
-          align: index === 0 ? 'left' : 'center',
-        });
+        if (index === 0) {
+          doc.text(value, columnX + padding, rowY + 16, {
+            maxWidth: widths[index] - padding * 2,
+            align: 'left',
+          });
+        } else {
+          doc.text(value, columnX + widths[index] / 2, rowY + row.height / 2 + 3, {
+            maxWidth: widths[index] - padding * 2,
+            align: 'center',
+          });
+        }
         columnX += widths[index];
       });
       rowY += row.height;
@@ -185,15 +199,12 @@ function drawFinalSection(
   assets?: Partial<OficioPdfAssets>
 ): void {
   const { margen, anchoUtil, altoPagina } = metrics;
-  doc.setFont('helvetica', 'normal').setFontSize(fontPt(7.5));
+  doc.setFont('helvetica', 'normal').setFontSize(fontPt(1));
   const noteLines = doc.splitTextToSize(
-    'NOTA: El INE determina la Ruralidad considerando la población del Centro Poblado al momento censal. Los casos con menos de 2.500 habitantes se consideran Rurales y los de 2.500 habitantes o más, Urbanos.',
+    'NOTA: El INE determina la Ruralidad, considerando la población para el momento censal. Segun el total de habitantes del Centro Poblado, es decir, para los casos de población menor de 2.500 habitantes lo considera como Rural y para los casos que sean mayor de 2.500 habitantes lo considera como Urbano.',
     anchoUtil
   ) as string[];
-  const certificate =
-    'Certifico que el contenido de esta comunicación son datos oficiales elaborados por este Instituto Nacional de Estadística.';
-  const certificateLines = doc.splitTextToSize(certificate, anchoUtil) as string[];
-  const blockHeight = noteLines.length * 9 + certificateLines.length * 11 + 70;
+  const blockHeight = noteLines.length * 9 + 70;
   let y = startY + 14;
 
   if (y + blockHeight > altoPagina - 90) {
@@ -204,10 +215,7 @@ function drawFinalSection(
 
   doc.setFont('helvetica', 'normal').setFontSize(fontPt(7.5));
   doc.text(noteLines, margen, y, { align: 'justify', maxWidth: anchoUtil });
-  y += noteLines.length * 9 + 12;
-  doc.setFontSize(fontPt(8.5));
-  doc.text(certificateLines, margen, y, { align: 'justify', maxWidth: anchoUtil });
-  y += certificateLines.length * 11 + 12;
+  y += noteLines.length * 9 + 55;
 
   drawSignatureBlock(doc, metrics, input.firmanteNombre, input.firmanteCargo, y, {
     gapAfterAtentamente: 28,

@@ -138,10 +138,10 @@ export function drawRecipientBlock(
   metrics: OficioPageMetrics,
   nombre: string,
   cedulaFormateada: string,
-  startY = 220,
+  startY = 200,
   closingText = 'Presente.-'
 ): number {
-  let y = startY;
+  let y = startY - 30;
   doc.setFont('helvetica', 'normal').setFontSize(fontPt(10));
   doc.text('Ciudadano(a)', metrics.margen, y);
   y += 16;

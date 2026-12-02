@@ -135,9 +135,16 @@ function dibujarTablaRegistrosPDF(
     doc.setFont('helvetica', 'bold');
     cx = x;
     textoEncabezados.forEach((lineas, j) => {
-      doc.text(lineas, cx + margenCelda, segY + espacioSuperiorTexto, {
-        maxWidth: anchos[j] - margenCelda * 2,
-      });
+      if (j >= 4) {
+        doc.text(lineas, cx + anchos[j] / 2, segY + 14, {
+          maxWidth: anchos[j] - margenCelda * 2,
+          align: 'center',
+        });
+      } else {
+        doc.text(lineas, cx + margenCelda, segY + espacioSuperiorTexto, {
+          maxWidth: anchos[j] - margenCelda * 2,
+        });
+      }
       cx += anchos[j];
     });
 
@@ -146,9 +153,16 @@ function dibujarTablaRegistrosPDF(
     segment.rows.forEach((celdas, i) => {
       cx = x;
       celdas.forEach((lineas, j) => {
-        doc.text(lineas, cx + margenCelda, filaY + espacioSuperiorTexto, {
-          maxWidth: anchos[j] - margenCelda * 2,
-        });
+        if (j >= 4) {
+          doc.text(lineas, cx + anchos[j] / 2, filaY + segment.rowHeights[i] / 2 + 3, {
+            maxWidth: anchos[j] - margenCelda * 2,
+            align: 'center',
+          });
+        } else {
+          doc.text(lineas, cx + margenCelda, filaY + espacioSuperiorTexto, {
+            maxWidth: anchos[j] - margenCelda * 2,
+          });
+        }
         cx += anchos[j];
       });
       filaY += segment.rowHeights[i];
