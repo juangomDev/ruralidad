@@ -10,14 +10,19 @@ import { ToastProvider } from '../src/context/ToastContext';
 import { GerenciasConfigModal } from '../src/features/pdf/GerenciasConfigModal';
 import { OficioPdfModal } from '../src/features/pdf/OficioPdfModal';
 import * as oficioPdfClient from '../src/pdf/oficioPdfClient';
-import { getAnalystInitialsForUser } from '../src/services/analystInitialsStorage';
 import { gerenciasService } from '../src/services/gerenciasService';
 import { clearBrowserStorageAndCaches } from './testStorageUtils';
 
-let mockAuthUser: { id: string; username: string; role: 'ADMIN' | 'MANAGER' | 'COLLABORATOR' } = {
+let mockAuthUser: {
+  id: string;
+  username: string;
+  role: 'ADMIN' | 'MANAGER' | 'COLLABORATOR';
+  profile?: Record<string, unknown> | null;
+} = {
   id: 'u-1',
   username: 'sofia.gomez',
   role: 'MANAGER',
+  profile: null,
 };
 
 vi.mock('../src/context/AuthContext', () => ({
@@ -117,14 +122,14 @@ describe('OficioPdfModal', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     clearBrowserStorageAndCaches();
-    mockAuthUser = { id: 'u-1', username: 'sofia.gomez', role: 'MANAGER' };
+    mockAuthUser = { id: 'u-1', username: 'sofia.gomez', role: 'MANAGER', profile: null };
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it('autoselecciona entidad desde numero_oficio, pasa el payload resuelto al motor PDF y libera Blob URL', async () => {
+  it('oculta los controles editables de gerencia/iniciales y genera el PDF usando automáticamente el perfil del analista', async () => {
     const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-oficio-1');
     const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
@@ -133,30 +138,40 @@ describe('OficioPdfModal', () => {
       shortCode: 'Ger123',
       tableName: 'gerencias-oficio.json',
       isPersisted: true,
-      records: createDefaultGerenciasCatalog(),
+      records: catalogWithLara(),
     });
     const pdfSpy = vi
       .spyOn(oficioPdfClient, 'generateOficioPdfBlobLazy')
       .mockResolvedValue(new Blob(['%PDF-1.3'], { type: 'application/pdf' }));
 
+    const entryResolvedBySofia: RuralidadFormEntry = {
+      ...SAMPLE_VALID_ENTRY,
+      resolvedBy: {
+        id: 'u-1',
+        username: 'sofia.gomez',
+        profile: {
+          fullName: 'Sofía Gómez',
+          initials: 'sg',
+          entityCode: '13',
+          registeredAt: '2026-12-01T10:00:00.000Z',
+        },
+      },
+    };
+
     const { unmount } = renderWithProviders(
       <OficioPdfModal
         open={true}
-        entry={SAMPLE_VALID_ENTRY}
+        entry={entryResolvedBySofia}
         folderId="folder-sol-1"
         onClose={() => {}}
       />
     );
 
-    const select = (await screen.findByTestId('pdf-entity-select')) as HTMLSelectElement;
-    expect(select.value).toBe('15');
-    expect(screen.getByTestId('pdf-fallback-notice')).toBeInTheDocument();
-    expect(screen.getByTestId('pdf-ref-code').textContent).toMatch(/^AS\/sg \d{8}$/);
-
-    const initialsInput = screen.getByTestId('pdf-analyst-initials') as HTMLInputElement;
-    fireEvent.change(initialsInput, { target: { value: 'kl' } });
-    expect(screen.getByTestId('pdf-ref-code').textContent).toMatch(/^AS\/kl \d{8}$/);
-    expect(getAnalystInitialsForUser('sofia.gomez')).toBe('kl');
+    // No deben existir los controles editables tachados en rojo
+    expect(screen.queryByTestId('pdf-entity-select')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pdf-analyst-initials')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pdf-ref-code')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pdf-fallback-notice')).not.toBeInTheDocument();
 
     await waitFor(() => {
       const iframe = screen.getByTestId('pdf-preview-iframe') as HTMLIFrameElement;
@@ -166,10 +181,11 @@ describe('OficioPdfModal', () => {
     expect(pdfSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
         numeroOficio: '15-0039640',
-        ciudad: 'Caracas',
+        ciudad: 'Barquisimeto',
         solicitanteNombre: 'MARTHA JUVENAL BURGUILOS DIAZ',
-        firmanteNombre: 'Arold Santana',
-        codigoReferencia: expect.stringMatching(/^AS\/kl \d{8}$/),
+        firmanteNombre: 'María González',
+        firmanteCargo: 'Gerente Estadal Lara',
+        codigoReferencia: expect.stringMatching(/^MG\/sg \d{8}$/),
       })
     );
     expect(createUrlSpy).toHaveBeenCalled();
@@ -178,8 +194,8 @@ describe('OficioPdfModal', () => {
     expect(revokeUrlSpy).toHaveBeenCalledWith('blob:mock-oficio-1');
   });
 
-  it('al cambiar a una entidad configurada (13 Lara) quita el aviso de respaldo y regenera el PDF con sus datos', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-lara');
+  it('usa respaldo automático a Sede Central (01) si la entidad del analista no tiene firmante propio', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-central');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
     vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
@@ -187,7 +203,7 @@ describe('OficioPdfModal', () => {
       shortCode: 'Ger123',
       tableName: 'gerencias-oficio.json',
       isPersisted: true,
-      records: catalogWithLara(),
+      records: createDefaultGerenciasCatalog(),
     });
     const pdfSpy = vi
       .spyOn(oficioPdfClient, 'generateOficioPdfBlobLazy')
@@ -202,22 +218,12 @@ describe('OficioPdfModal', () => {
       />
     );
 
-    const select = (await screen.findByTestId('pdf-entity-select')) as HTMLSelectElement;
-    expect(screen.getByTestId('pdf-fallback-notice')).toBeInTheDocument();
-
-    fireEvent.change(select, { target: { value: '13' } });
-
-    expect(screen.queryByTestId('pdf-fallback-notice')).not.toBeInTheDocument();
-    expect(screen.getByTestId('pdf-ref-code').textContent).toMatch(/^MG\/sg \d{8}$/);
-
     await waitFor(() => {
       expect(pdfSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          ciudad: 'Barquisimeto',
-          firmanteNombre: 'María González',
-          firmanteCargo: 'Gerente Estadal Lara',
-          piePagina: 'Av. Vargas, Barquisimeto\n(0251) 555-0100',
-          codigoReferencia: expect.stringMatching(/^MG\/sg \d{8}$/),
+          ciudad: 'Caracas',
+          firmanteNombre: 'Arold Santana',
+          codigoReferencia: expect.stringMatching(/^AS\/sg \d{8}$/),
         })
       );
     });
@@ -256,8 +262,9 @@ describe('OficioPdfModal', () => {
     });
   });
 
-  it('en solicitudes mixtas permite alternar a No Rural e ingresar datos temporales para su tabla', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-mixed');
+  it('en solicitudes mixtas abre en modo dual (Ambos), muestra ambos PDFs en paralelo sin regenerar Rural al editar población y permite descargar ambos', async () => {
+    let urlSeq = 0;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:mock-mixed-${++urlSeq}`);
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
     vi.spyOn(gerenciasService, 'loadCatalog').mockResolvedValue({
@@ -270,6 +277,9 @@ describe('OficioPdfModal', () => {
     const pdfSpy = vi
       .spyOn(oficioPdfClient, 'generateOficioPdfBlobLazy')
       .mockResolvedValue(new Blob(['%PDF-1.3'], { type: 'application/pdf' }));
+    const downloadBlobSpy = vi
+      .spyOn(oficioPdfClient, 'triggerPdfBlobDownload')
+      .mockImplementation((_blob, filename) => filename);
 
     const mixedEntry: RuralidadFormEntry = {
       ...SAMPLE_VALID_ENTRY,
@@ -304,23 +314,27 @@ describe('OficioPdfModal', () => {
       />
     );
 
-    // En la pestaña Rural por defecto, solo pasan los períodos rurales al motor PDF
+    // En solicitud mixta abre en modo dual (Ambos) por defecto
+    expect(await screen.findByTestId('pdf-doctype-tab-BOTH')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('pdf-pane-RURAL')).toBeInTheDocument();
+    expect(screen.getByTestId('pdf-pane-NO_RURAL')).toBeInTheDocument();
+    expect(screen.getByTestId('pdf-no-rural-population-inputs')).toBeInTheDocument();
+    // El PDF Rural ya se genera de inmediato mientras No Rural espera datos de población
     await waitFor(() => {
-      expect(pdfSpy).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          docType: 'RURAL',
-          periodos: [expect.objectContaining({ centro_poblado: 'Machurucuto', es_rural: true })],
-        })
-      );
+      expect(screen.getByTestId('pdf-preview-iframe-RURAL')).toBeInTheDocument();
+      expect(screen.getByTestId('pdf-download-btn-RURAL')).toBeEnabled();
     });
-
-    const noRuralTab = screen.getByTestId('pdf-doctype-tab-NO_RURAL');
-    expect(noRuralTab).not.toHaveTextContent(/Próximamente/i);
-    fireEvent.click(noRuralTab);
-
-    expect(await screen.findByTestId('pdf-no-rural-population-inputs')).toBeInTheDocument();
+    expect(screen.getByTestId('pdf-download-btn-NO_RURAL')).toBeDisabled();
     expect(screen.getByTestId('pdf-modal-download-btn')).toBeDisabled();
+    expect(pdfSpy).toHaveBeenCalledTimes(1);
+    expect(pdfSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        docType: 'RURAL',
+        periodos: [expect.objectContaining({ centro_poblado: 'Machurucuto', es_rural: true })],
+      })
+    );
 
+    // Completar datos de población urbana genera el PDF No Rural sin regenerar el Rural
     for (let index = 0; index < 3; index++) {
       fireEvent.change(screen.getByTestId(`pdf-no-rural-men-${index}`), {
         target: { value: String(index + 1) },
@@ -332,17 +346,36 @@ describe('OficioPdfModal', () => {
 
     expect(screen.getByTestId('pdf-no-rural-total-0')).toHaveTextContent('3');
     await waitFor(() => {
-      expect(pdfSpy).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          docType: 'NO_RURAL',
-          periodos: [expect.objectContaining({ centro_poblado: 'San José de Río Chico' })],
-          noRuralPopulationRows: expect.arrayContaining([
-            expect.objectContaining({ hombres: 1, mujeres: 2 }),
-          ]),
-        })
-      );
-      expect(screen.getByTestId('pdf-preview-iframe')).toBeInTheDocument();
+      expect(screen.getByTestId('pdf-preview-iframe-NO_RURAL')).toBeInTheDocument();
+      expect(screen.getByTestId('pdf-preview-iframe-RURAL')).toBeInTheDocument();
     });
+
+    // Solo 2 generaciones totales (1 Rural + 1 No Rural): editar población no regeneró Rural
+    expect(pdfSpy).toHaveBeenCalledTimes(2);
+    expect(pdfSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        docType: 'NO_RURAL',
+        periodos: [expect.objectContaining({ centro_poblado: 'San José de Río Chico' })],
+        noRuralPopulationRows: expect.arrayContaining([
+          expect.objectContaining({ hombres: 1, mujeres: 2 }),
+        ]),
+      })
+    );
+
+    // Botón principal habilitado para descargar ambos PDFs reutilizando los Blobs
+    const downloadBothBtn = screen.getByTestId('pdf-modal-download-btn');
+    expect(downloadBothBtn).toBeEnabled();
+    expect(downloadBothBtn).toHaveTextContent(/Descargar ambos PDFs/i);
+    fireEvent.click(downloadBothBtn);
+
+    await waitFor(() => {
+      expect(downloadBlobSpy).toHaveBeenCalledTimes(2);
+    });
+
+    // Permite cambiar a vista individual Solo No Rural
+    fireEvent.click(screen.getByTestId('pdf-doctype-tab-NO_RURAL'));
+    expect(screen.queryByTestId('pdf-pane-RURAL')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pdf-pane-NO_RURAL')).toBeInTheDocument();
   });
 
   it('en solicitudes 100% No Rural exige datos temporales antes de generar el PDF', async () => {

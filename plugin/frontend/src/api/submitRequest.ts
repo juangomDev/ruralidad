@@ -19,7 +19,7 @@ export class SubmissionError extends Error {
 
 /**
  * Envía la solicitud completa en 1 sola petición pública a monolith-backend
- * (`POST /api/v1/public/forms/:slug/entries`).
+ * (`POST /public/forms/:slug/entries`).
  */
 export async function submitRuralidadRequest(options: {
   apiBaseUrl: string;
@@ -28,7 +28,7 @@ export async function submitRuralidadRequest(options: {
   fetcher?: typeof fetch;
 }): Promise<SubmitEntryResponse> {
   const baseUrl = normalizeApiBaseUrl(options.apiBaseUrl);
-  const url = `${baseUrl}/api/v1/public/forms/${encodeURIComponent(options.formSlug.trim())}/entries`;
+  const url = `${baseUrl}/public/forms/${encodeURIComponent(options.formSlug.trim())}/entries`;
   const doFetch = options.fetcher ?? fetch;
 
   let response: Response;

@@ -12,34 +12,30 @@ function jsonResponse(body: unknown, status = 200, headers?: Record<string, stri
   });
 }
 
-function createMemorySessionStore(initialToken: string | null = 'jwt-initial', initialRefresh?: string) {
+function createMemorySessionStore(initialToken: string | null = 'jwt-initial') {
   let token = initialToken;
-  let refreshToken = initialRefresh ?? null;
 
   const store: SessionStoreAdapter = {
     getToken: () => token,
-    getRefreshToken: () => refreshToken,
-    setToken: (nextToken, nextRefresh) => {
+    setToken: (nextToken) => {
       token = nextToken;
-      if (nextRefresh) refreshToken = nextRefresh;
     },
     clearSession: () => {
       token = null;
-      refreshToken = null;
     },
   };
   return store;
 }
 
-describe('web-analista/AnalystApiClient: contratos HTTP, cola de refresh y descargas', () => {
+describe('web-analista/AnalystApiClient: contratos HTTP, cola de refresh Zero-Secret y descargas', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
     sessionStorage.clear();
   });
 
-  it('deduplica refreshAccessToken en una sola llamada cuando dos peticiones paralelas reciben 401', async () => {
-    const store = createMemorySessionStore('jwt-expired', 'ref-1');
+  it('deduplica refreshAccessToken en una sola llamada sin x-refresh-token cuando dos peticiones paralelas reciben 401', async () => {
+    const store = createMemorySessionStore('jwt-expired');
     let refreshCount = 0;
 
     let releaseRefresh!: (res: Response) => void;
@@ -49,10 +45,10 @@ describe('web-analista/AnalystApiClient: contratos HTTP, cola de refresh y desca
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.endsWith('/api/v1/auth/refresh')) {
+      if (url.endsWith('/auth/refresh')) {
         refreshCount += 1;
-        const headers = init?.headers as Record<string, string>;
-        expect(headers['x-refresh-token']).toBe('ref-1');
+        const headers = new Headers(init?.headers);
+        expect(headers.has('x-refresh-token')).toBe(false);
         return refreshGate;
       }
       const authHeader = new Headers(init?.headers).get('Authorization');
@@ -63,22 +59,41 @@ describe('web-analista/AnalystApiClient: contratos HTTP, cola de refresh y desca
     });
 
     const client = new AnalystApiClient('http://divulgacion.ine.gob.ve/api/v1', store);
-    const reqA = client.request<{ endpoint: string }>('/api/v1/forms/a');
-    const reqB = client.request<{ endpoint: string }>('/api/v1/forms/b');
+    const reqA = client.request<{ endpoint: string }>('/forms/a');
+    const reqB = client.request<{ endpoint: string }>('/forms/b');
 
     await vi.waitFor(() => {
       expect(refreshCount).toBe(1);
     });
 
-    releaseRefresh(jsonResponse({ token: 'jwt-fresh', refreshToken: 'ref-2' }, 200));
+    releaseRefresh(jsonResponse({ token: 'jwt-fresh' }, 200));
 
     const [resA, resB] = await Promise.all([reqA, reqB]);
-    expect(resA.endpoint).toContain('/api/v1/forms/a');
-    expect(resB.endpoint).toContain('/api/v1/forms/b');
+    expect(resA.endpoint).toContain('/forms/a');
+    expect(resB.endpoint).toContain('/forms/b');
     expect(refreshCount).toBe(1);
     expect(store.getToken()).toBe('jwt-fresh');
-    expect(store.getRefreshToken?.()).toBe('ref-2');
-    expect(fetchMock).toHaveBeenCalledTimes(5); // 2 initial 401 + 1 refresh + 2 retries
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('cierra sesión de inmediato ante 401 SESSION_REVOKED sin intentar refresh ni re-login', async () => {
+    const store = createMemorySessionStore('jwt-revoked');
+    const onUnauthorized = vi.fn();
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ detail: 'Sesión revocada', code: 'SESSION_REVOKED' }, 401));
+
+    const client = new AnalystApiClient('http://divulgacion.ine.gob.ve/api/v1', store);
+    client.onUnauthorized(onUnauthorized);
+
+    await expect(client.request('/forms/solicitud-ruralidad')).rejects.toMatchObject({
+      status: 401,
+      code: 'SESSION_REVOKED',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(store.getToken()).toBeNull();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('no resucita la sesión si clearSession() ocurre mientras refreshAccessToken está en vuelo', async () => {
@@ -125,11 +140,11 @@ describe('web-analista/AnalystApiClient: contratos HTTP, cola de refresh y desca
 
     const client = new AnalystApiClient('http://divulgacion.ine.gob.ve/api/v1', store);
 
-    const noContent = await client.request<void>('/api/v1/forms/1/subscribe', { method: 'DELETE' });
+    const noContent = await client.request<void>('/forms/1/subscribe', { method: 'DELETE' });
     expect(noContent).toBeUndefined();
 
     await expect(
-      client.request('/api/v1/forms/entries/e1/resolve', { method: 'PATCH', body: '{}' })
+      client.request('/forms/entries/e1/resolve', { method: 'PATCH', body: '{}' })
     ).rejects.toEqual(expect.objectContaining<Partial<ApiError>>({
       status: 409,
       code: 'ALREADY_RESOLVED',
@@ -138,7 +153,7 @@ describe('web-analista/AnalystApiClient: contratos HTTP, cola de refresh y desca
 
     const fd = new FormData();
     fd.append('folderId', 'f-1');
-    await client.request('/api/v1/tables', { method: 'POST', body: fd });
+    await client.request('/tables', { method: 'POST', body: fd });
 
     const uploadHeaders = new Headers(fetchMock.mock.calls[2][1]?.headers);
     expect(uploadHeaders.has('Content-Type')).toBe(false);
@@ -161,7 +176,7 @@ describe('web-analista/AnalystApiClient: contratos HTTP, cola de refresh y desca
       );
 
     const client = new AnalystApiClient('http://divulgacion.ine.gob.ve/api/v1', store);
-    const result = await client.download('/api/v1/forms/1/export?format=xlsx', 'fallback.xlsx');
+    const result = await client.download('/forms/1/export?format=xlsx', 'fallback.xlsx');
 
     expect(result.filename).toBe('ruralidad 2026.xlsx');
     expect(result.blob.size).toBe(10);

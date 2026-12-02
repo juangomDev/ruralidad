@@ -21,6 +21,7 @@
     "test:shared": "npm --workspace=@ruralidad/shared run test",
     "test:plugin": "npm --workspace=@ruralidad/plugin-frontend run test",
     "test:analista": "npm --workspace=@ruralidad/web-analista run test",
+    "test:contract": "npm --workspace=@ruralidad/web-analista run test:contract",
     "test": "npm run test:shared && npm run test:plugin && npm run test:analista"
   }
 }

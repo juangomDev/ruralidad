@@ -1,31 +1,21 @@
 import { apiClient, sessionStorageAdapter, type StoredSession } from './apiClient';
-import {
-  clearKeepAliveCredentials,
-  getRememberMePreference,
-  saveKeepAliveCredentials,
-  saveRememberedUsername,
-  setRememberMePreference,
-} from './sessionKeepAliveStorage';
 
 export interface AuthUser {
   id: string;
   username: string;
   role: string;
+  isActive?: boolean;
+  profile?: Record<string, unknown> | null;
 }
 
 export const authService = {
-  async login(username: string, password: string, rememberMe?: boolean): Promise<StoredSession> {
-    if (rememberMe !== undefined) {
-      setRememberMePreference(rememberMe);
-    }
-
+  async login(username: string, password: string): Promise<StoredSession> {
     const trimmedUser = username.trim();
     const res = await apiClient.request<{
       token?: string;
       accessToken?: string;
-      refreshToken?: string;
       user: AuthUser;
-    }>('/api/v1/auth/login', {
+    }>('/auth/login', {
       method: 'POST',
       skipAuth: true,
       credentials: 'include',
@@ -37,19 +27,7 @@ export const authService = {
       throw new Error('Respuesta de autenticación incompleta.');
     }
 
-    const remember = getRememberMePreference();
-    saveRememberedUsername(trimmedUser, remember);
-    if (remember) {
-      saveKeepAliveCredentials({ username: trimmedUser, password });
-    } else {
-      clearKeepAliveCredentials();
-    }
-
-    const session: StoredSession = {
-      token,
-      ...(res.refreshToken ? { refreshToken: res.refreshToken } : {}),
-      user: res.user,
-    };
+    const session: StoredSession = { token, user: res.user };
     sessionStorageAdapter.write(session);
     return session;
   },
@@ -58,7 +36,7 @@ export const authService = {
     const existing = sessionStorageAdapter.read();
     if (!existing) return null;
     try {
-      const res = await apiClient.request<{ user: AuthUser }>('/api/v1/auth/me', { method: 'GET' });
+      const res = await apiClient.request<{ user: AuthUser }>('/auth/me', { method: 'GET' });
       if (res?.user) {
         const latest = sessionStorageAdapter.read();
         if (latest) {
@@ -75,12 +53,11 @@ export const authService = {
 
   async logout(): Promise<void> {
     const token = sessionStorageAdapter.getToken();
-    clearKeepAliveCredentials();
     sessionStorageAdapter.clearSession();
 
     if (!token) return;
     try {
-      await apiClient.request('/api/v1/auth/logout', {
+      await apiClient.request('/auth/logout', {
         method: 'POST',
         skipAuth: true,
         credentials: 'include',
@@ -89,5 +66,42 @@ export const authService = {
     } catch {
       // Sesión local ya fue limpiada aunque el servidor no responda
     }
+  },
+
+  async updateOwnProfile(profile: Record<string, unknown>): Promise<AuthUser> {
+    const res = await apiClient.request<{ user: AuthUser }>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ profile }),
+    });
+    if (!res?.user) {
+      throw new Error('No se pudo actualizar el perfil de usuario.');
+    }
+    const latest = sessionStorageAdapter.read();
+    if (latest) {
+      sessionStorageAdapter.write({ ...latest, user: res.user });
+    }
+    return res.user;
+  },
+
+  async listCollaborators(): Promise<AuthUser[]> {
+    const res = await apiClient.request<{ users?: AuthUser[] }>(
+      '/users?role=COLLABORATOR&limit=100',
+      { method: 'GET' }
+    );
+    return Array.isArray(res?.users) ? res.users : [];
+  },
+
+  async updateUserProfile(
+    userId: string,
+    profile: Record<string, unknown> | null
+  ): Promise<AuthUser> {
+    const res = await apiClient.request<{ user: AuthUser }>(`/users/${userId}/profile`, {
+      method: 'PATCH',
+      body: JSON.stringify({ profile }),
+    });
+    if (!res?.user) {
+      throw new Error('No se pudo actualizar el perfil del colaborador.');
+    }
+    return res.user;
   },
 };

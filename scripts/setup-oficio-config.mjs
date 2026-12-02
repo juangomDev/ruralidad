@@ -5,7 +5,7 @@
  * dentro de la carpeta `solicitudes` en monolith-backend.
  *
  * IMPORTANTE: Requiere autenticación JWT (`AUTH_TOKEN` o `ADMIN_USERNAME` + `ADMIN_PASSWORD`),
- * NO `API_KEY`, porque `GET /api/v1/tables` filtra carpetas privadas (`isPrivate: true`)
+ * NO `API_KEY`, porque `GET /tables` filtra carpetas privadas (`isPrivate: true`)
  * cuando solo se envía `X-API-Key`.
  *
  * Uso:
@@ -63,7 +63,7 @@ async function resolveJwtHeaders() {
   const username = process.env.ADMIN_USERNAME?.trim();
   const password = process.env.ADMIN_PASSWORD;
   if (username && password) {
-    const loginRes = await fetch(`${apiBaseUrl}/api/v1/auth/login`, {
+    const loginRes = await fetch(`${apiBaseUrl}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ username, password }),
@@ -91,7 +91,7 @@ async function resolveJwtHeaders() {
 const authHeaders = await resolveJwtHeaders();
 const searchTerm = tableName.replace(/\.json$/i, '');
 
-const checkUrl = `${apiBaseUrl}/api/v1/tables?folderId=${encodeURIComponent(tableFolderId)}&search=${encodeURIComponent(searchTerm)}&limit=20`;
+const checkUrl = `${apiBaseUrl}/tables?folderId=${encodeURIComponent(tableFolderId)}&search=${encodeURIComponent(searchTerm)}&limit=20`;
 const checkRes = await fetch(checkUrl, {
   headers: { ...authHeaders, Accept: 'application/json' },
 });
@@ -132,7 +132,7 @@ formData.append(
   tableName
 );
 
-const createRes = await fetch(`${apiBaseUrl}/api/v1/tables`, {
+const createRes = await fetch(`${apiBaseUrl}/tables`, {
   method: 'POST',
   headers: { ...authHeaders, Accept: 'application/json' },
   body: formData,

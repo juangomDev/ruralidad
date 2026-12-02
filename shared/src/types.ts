@@ -95,7 +95,12 @@ export interface RuralidadFormEntry {
   resolutionPayload?: RuralidadResolutionPayload | null;
   mergedPayload?: RuralidadMergedPayload;
   resolvedById?: string | null;
-  resolvedBy?: { id: string; username: string; role?: string } | null;
+  resolvedBy?: {
+    id: string;
+    username: string;
+    role?: string;
+    profile?: Record<string, unknown> | null;
+  } | null;
   resolvedAt?: string | null;
   createdAt: string;
   updatedAt?: string;

@@ -12,12 +12,6 @@ import { LoginPage } from '../src/features/auth/LoginPage';
 import { apiClient, SESSION_KEY } from '../src/services/apiClient';
 import { authService } from '../src/services/authService';
 import { ruralidadApi } from '../src/services/ruralidadApi';
-import {
-  KEEP_ALIVE_KEYS,
-  readKeepAliveCredentials,
-  saveKeepAliveCredentials,
-  saveRememberedUsername,
-} from '../src/services/sessionKeepAliveStorage';
 import { clearBrowserStorageAndCaches } from './testStorageUtils';
 
 function renderLogin(initialTheme?: 'light' | 'dark' | 'system') {
@@ -35,7 +29,7 @@ function renderLogin(initialTheme?: 'light' | 'dark' | 'system') {
   );
 }
 
-describe('web-analista: Tema Archivo Editorial y Login con Recuérdame', () => {
+describe('web-analista: Tema Archivo Editorial y Login Zero-Secret', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     clearBrowserStorageAndCaches();
@@ -104,48 +98,53 @@ describe('web-analista: Tema Archivo Editorial y Login con Recuérdame', () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
   });
 
-  it('pre-rellena el usuario recordado y alterna visibilidad de la contraseña', async () => {
+  it('purga claves heredadas de localStorage al iniciar y no renderiza checkbox Recuérdame', async () => {
     const user = userEvent.setup();
-    saveRememberedUsername('Arold', true);
+    localStorage.setItem('ruralidad_keep_alive_auth', 'c2VjcmV0');
+    localStorage.setItem('ruralidad_remember_me', 'true');
+    localStorage.setItem('ruralidad_remembered_username', 'Arold');
+    localStorage.setItem('ruralidad_analyst_session_v1', '{"token":"old"}');
+
     renderLogin('light');
 
-    const userInput = screen.getByLabelText('Usuario') as HTMLInputElement;
+    expect(localStorage.getItem('ruralidad_keep_alive_auth')).toBeNull();
+    expect(localStorage.getItem('ruralidad_remember_me')).toBeNull();
+    expect(localStorage.getItem('ruralidad_remembered_username')).toBeNull();
+    expect(localStorage.getItem('ruralidad_analyst_session_v1')).toBeNull();
+    expect(screen.queryByTestId('remember-me-checkbox')).not.toBeInTheDocument();
+
     const passInput = screen.getByLabelText('Contraseña') as HTMLInputElement;
-    const rememberCheckbox = screen.getByTestId('remember-me-checkbox') as HTMLInputElement;
-
-    expect(userInput.value).toBe('Arold');
-    expect(rememberCheckbox.checked).toBe(true);
     expect(passInput.type).toBe('password');
-
     await user.click(screen.getByTestId('toggle-password-btn'));
     expect(passInput.type).toBe('text');
   });
 
-  it('guarda sesión en localStorage y credenciales keep-alive cuando Recuérdame está activo', async () => {
+  it('guarda únicamente accessToken en sessionStorage sin refreshToken ni secretos en localStorage', async () => {
     const user = userEvent.setup();
-    saveRememberedUsername('Arold', true);
 
     vi.spyOn(apiClient, 'request').mockResolvedValue({
       token: 'jwt-live-1',
-      refreshToken: 'ref-1',
+      refreshToken: 'ref-should-not-be-stored',
       user: { id: 'u-1', username: 'Arold', role: 'MANAGER' },
     });
 
     renderLogin('light');
+    await user.type(screen.getByLabelText('Usuario'), 'Arold');
     await user.type(screen.getByLabelText('Contraseña'), 'Arold123*');
     await user.click(screen.getByTestId('login-submit-btn'));
 
     expect(await screen.findByTestId('home-view')).toBeInTheDocument();
-    expect(localStorage.getItem(SESSION_KEY)).toContain('jwt-live-1');
-    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
-    expect(localStorage.getItem(KEEP_ALIVE_KEYS.REMEMBERED_USERNAME)).toBe('Arold');
-    expect(readKeepAliveCredentials()).toEqual({ username: 'Arold', password: 'Arold123*' });
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+    expect(localStorage.getItem('ruralidad_keep_alive_auth')).toBeNull();
+
+    const stored = sessionStorage.getItem(SESSION_KEY) ?? '';
+    expect(stored).toContain('jwt-live-1');
+    expect(stored).not.toContain('ref-should-not-be-stored');
+    expect(stored).not.toContain('Arold123*');
   });
 
-  it('limpia sesión local y credenciales keep-alive al ejecutar authService.logout()', async () => {
-    saveRememberedUsername('Arold', true);
-    saveKeepAliveCredentials({ username: 'Arold', password: 'Arold123*' });
-    localStorage.setItem(
+  it('limpia sesión en sessionStorage al ejecutar authService.logout()', async () => {
+    sessionStorage.setItem(
       SESSION_KEY,
       JSON.stringify({ token: 'jwt-live-1', user: { id: 'u-1', username: 'Arold', role: 'MANAGER' } })
     );
@@ -153,36 +152,7 @@ describe('web-analista: Tema Archivo Editorial y Login con Recuérdame', () => {
 
     await authService.logout();
 
+    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
     expect(localStorage.getItem(SESSION_KEY)).toBeNull();
-    expect(readKeepAliveCredentials()).toBeNull();
-  });
-
-  it('guarda la sesión solo en sessionStorage y limpia keep-alive cuando Recuérdame está desmarcado', async () => {
-    const user = userEvent.setup();
-    saveRememberedUsername('Arold', true);
-
-    vi.spyOn(apiClient, 'request').mockResolvedValue({
-      token: 'jwt-tab-only',
-      user: { id: 'u-2', username: 'analista1', role: 'COLLABORATOR' },
-    });
-
-    renderLogin('light');
-
-    const userInput = screen.getByLabelText('Usuario');
-    const passInput = screen.getByLabelText('Contraseña');
-    const rememberCheckbox = screen.getByTestId('remember-me-checkbox');
-
-    await user.clear(userInput);
-    await user.type(userInput, 'analista1');
-    await user.type(passInput, 'Clave123*');
-    await user.click(rememberCheckbox);
-    await user.click(screen.getByTestId('login-submit-btn'));
-
-    expect(await screen.findByTestId('home-view')).toBeInTheDocument();
-    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
-    expect(sessionStorage.getItem(SESSION_KEY)).toContain('jwt-tab-only');
-    expect(localStorage.getItem(KEEP_ALIVE_KEYS.REMEMBER_ME)).toBe('false');
-    expect(localStorage.getItem(KEEP_ALIVE_KEYS.REMEMBERED_USERNAME)).toBeNull();
-    expect(readKeepAliveCredentials()).toBeNull();
   });
 });

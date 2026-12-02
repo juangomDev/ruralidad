@@ -4,11 +4,6 @@ import { Eye, EyeOff, LogIn, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ApiError } from '../../services/apiClient';
-import {
-  getRememberMePreference,
-  getRememberedUsername,
-  setRememberMePreference,
-} from '../../services/sessionKeepAliveStorage';
 import styles from './LoginPage.module.css';
 
 export function LoginPage() {
@@ -16,9 +11,8 @@ export function LoginPage() {
   const { resolvedTheme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState(() => getRememberedUsername());
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(() => getRememberMePreference());
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -36,9 +30,8 @@ export function LoginPage() {
     }
 
     setSubmitting(true);
-    setRememberMePreference(rememberMe);
     try {
-      await login(username, password, rememberMe);
+      await login(username, password);
       navigate('/', { replace: true });
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 429) {
@@ -133,19 +126,6 @@ export function LoginPage() {
                 </button>
               </div>
             </div>
-
-            <label className={styles.rememberRow} data-testid="remember-me-row">
-              <input
-                type="checkbox"
-                name="rememberMe"
-                className={styles.rememberCheckbox}
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                disabled={submitting}
-                data-testid="remember-me-checkbox"
-              />
-              <span className={styles.rememberTitle}>Recuérdame</span>
-            </label>
 
             {error ? (
               <div className={styles.errorBox} role="alert" data-testid="login-error">

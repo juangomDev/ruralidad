@@ -27,7 +27,7 @@ function createMockFetcher() {
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    if (url.endsWith('/api/v1/public/forms/solicitud-ruralidad/entries') && init?.method === 'POST') {
+    if (url.endsWith('/public/forms/solicitud-ruralidad/entries') && init?.method === 'POST') {
       return new Response(
         JSON.stringify({
           id: '11111111-2222-4333-8444-555555555555',
@@ -109,7 +109,7 @@ describe('Plugin WordPress: RuralidadFormApp', () => {
     const postCall = mockFetch.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(postCall).toBeTruthy();
     expect(String(postCall?.[0])).toBe(
-      'http://divulgacion.ine.gob.ve/api/v1/api/v1/public/forms/solicitud-ruralidad/entries'
+      'http://divulgacion.ine.gob.ve/api/v1/public/forms/solicitud-ruralidad/entries'
     );
     const sentBody = JSON.parse(String(postCall?.[1]?.body));
     expect(sentBody).toEqual({

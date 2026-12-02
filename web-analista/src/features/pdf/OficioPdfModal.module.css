@@ -19,6 +19,11 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-dialog);
   overflow: hidden;
+  transition: max-width 180ms ease;
+}
+
+.dialogDual {
+  max-width: 1360px;
 }
 
 .header {
@@ -551,6 +556,85 @@
 @keyframes oficioSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+.singleContainer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.singlePane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dualGrid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 18px 16px;
+  background: var(--ledger-surface-inset);
+  overflow-y: auto;
+}
+
+.dualPane {
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  background: var(--ledger-paper);
+  border: 1px solid var(--ledger-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.dualPaneHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ledger-border-soft);
+  background: var(--ledger-paper);
+}
+
+.dualPaneTitleGroup {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dualPaneTitle {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ledger-ink);
+  margin: 0;
+}
+
+.dualPaneCount {
+  font-size: 11.5px;
+  color: var(--ledger-ink-tertiary);
+}
+
+.populationInputCompact {
+  padding: 10px 14px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+@media (max-width: 960px) {
+  .dualGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .dualPane {
+    min-height: 420px;
   }
 }
 

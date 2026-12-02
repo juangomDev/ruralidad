@@ -127,7 +127,7 @@ export function groupOpenTableRowsToEntries(
 
 export const ruralidadApi = {
   async getFormBySlug(slug: string): Promise<RuralidadFormDefinition> {
-    return apiClient.request<RuralidadFormDefinition>(`/api/v1/forms/${encodeURIComponent(slug)}`, {
+    return apiClient.request<RuralidadFormDefinition>(`/forms/${encodeURIComponent(slug)}`, {
       method: 'GET',
     });
   },
@@ -143,7 +143,7 @@ export const ruralidadApi = {
     qs.set('limit', String(params.limit ?? 25));
 
     return apiClient.request<ListEntriesResponse>(
-      `/api/v1/forms/${encodeURIComponent(formId)}/entries?${qs.toString()}`,
+      `/forms/${encodeURIComponent(formId)}/entries?${qs.toString()}`,
       { method: 'GET' }
     );
   },
@@ -187,7 +187,7 @@ export const ruralidadApi = {
 
   async getEntry(entryId: string): Promise<RuralidadFormEntry> {
     return apiClient.request<RuralidadFormEntry>(
-      `/api/v1/forms/entries/${encodeURIComponent(entryId)}`,
+      `/forms/entries/${encodeURIComponent(entryId)}`,
       { method: 'GET' }
     );
   },
@@ -197,7 +197,7 @@ export const ruralidadApi = {
     input: { status: ResolutionStatus; resolutionPayload: RuralidadResolutionPayload }
   ): Promise<RuralidadFormEntry> {
     return apiClient.request<RuralidadFormEntry>(
-      `/api/v1/forms/entries/${encodeURIComponent(entryId)}/resolve`,
+      `/forms/entries/${encodeURIComponent(entryId)}/resolve`,
       {
         method: 'PATCH',
         body: JSON.stringify(input),
@@ -214,27 +214,27 @@ export const ruralidadApi = {
     if (params.month) qs.set('month', params.month);
 
     return apiClient.download(
-      `/api/v1/forms/${encodeURIComponent(formId)}/export?${qs.toString()}`,
+      `/forms/${encodeURIComponent(formId)}/export?${qs.toString()}`,
       `solicitudes-ruralidad.xlsx`
     );
   },
 
   async getSubscription(formId: string): Promise<{ subscribed: boolean }> {
     return apiClient.request<{ subscribed: boolean }>(
-      `/api/v1/forms/${encodeURIComponent(formId)}/subscription`,
+      `/forms/${encodeURIComponent(formId)}/subscription`,
       { method: 'GET' }
     );
   },
 
   async subscribe(formId: string): Promise<unknown> {
-    return apiClient.request(`/api/v1/forms/${encodeURIComponent(formId)}/subscribe`, {
+    return apiClient.request(`/forms/${encodeURIComponent(formId)}/subscribe`, {
       method: 'POST',
       body: JSON.stringify({ notifyOnNewEntry: true, notifyOnResolution: true }),
     });
   },
 
   async unsubscribe(formId: string): Promise<unknown> {
-    return apiClient.request(`/api/v1/forms/${encodeURIComponent(formId)}/subscribe`, {
+    return apiClient.request(`/forms/${encodeURIComponent(formId)}/subscribe`, {
       method: 'DELETE',
     });
   },

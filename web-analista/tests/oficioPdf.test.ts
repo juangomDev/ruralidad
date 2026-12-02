@@ -6,14 +6,8 @@ import {
 } from '@ruralidad/shared';
 import { buildOficioPdfBytes, buildOficioPdfDocument } from '../src/pdf/buildOficioPdf';
 import { appEnv } from '../src/config/env';
-import {
-  ANALYST_INITIALS_KEY,
-  getAnalystInitialsForUser,
-  saveAnalystInitialsForUser,
-} from '../src/services/analystInitialsStorage';
 import { apiClient } from '../src/services/apiClient';
 import { gerenciasService } from '../src/services/gerenciasService';
-import { clearBrowserStorageAndCaches } from './testStorageUtils';
 
 const TEST_PNG_BYTES = Uint8Array.from(
   atob(
@@ -134,38 +128,6 @@ describe('buildOficioPdf (motor jsPDF 1:1 con pdf-v2)', () => {
   });
 });
 
-describe('analystInitialsStorage', () => {
-  beforeEach(() => {
-    clearBrowserStorageAndCaches();
-  });
-
-  it('sugiere iniciales desde username y recuerda cambios por usuario', () => {
-    expect(getAnalystInitialsForUser('sofia.gomez')).toBe('sg');
-    saveAnalystInitialsForUser('sofia.gomez', 'SG-99');
-    expect(getAnalystInitialsForUser('sofia.gomez')).toBe('sg');
-
-    saveAnalystInitialsForUser('sofia.gomez', 'mr');
-    expect(getAnalystInitialsForUser('sofia.gomez')).toBe('mr');
-    expect(getAnalystInitialsForUser('otro.usuario')).toBe('ou');
-    expect(localStorage.getItem(ANALYST_INITIALS_KEY)).toContain('"sofia.gomez":"mr"');
-  });
-
-  it('sincroniza iniciales cuando otra pestaña actualiza localStorage mediante evento storage', () => {
-    saveAnalystInitialsForUser('sofia.gomez', 'sg');
-    expect(getAnalystInitialsForUser('sofia.gomez')).toBe('sg');
-
-    localStorage.setItem(ANALYST_INITIALS_KEY, JSON.stringify({ 'sofia.gomez': 'zz' }));
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: ANALYST_INITIALS_KEY,
-        newValue: JSON.stringify({ 'sofia.gomez': 'zz' }),
-      })
-    );
-
-    expect(getAnalystInitialsForUser('sofia.gomez')).toBe('zz');
-  });
-});
-
 describe('gerenciasService', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -179,7 +141,7 @@ describe('gerenciasService', () => {
 
       const state = await gerenciasService.loadCatalog('folder-sol-1');
       expect(reqSpy).toHaveBeenCalledWith(
-        expect.stringContaining('/api/v1/tables?folderId=folder-sol-1'),
+        expect.stringContaining('/tables?folderId=folder-sol-1'),
         expect.objectContaining({ method: 'GET' })
       );
       expect(state.isPersisted).toBe(false);
@@ -256,7 +218,7 @@ describe('gerenciasService', () => {
       expect(created.tableId).toBe('tbl-new-1');
       expect(reqSpy).toHaveBeenNthCalledWith(
         2,
-        '/api/v1/tables',
+        '/tables',
         expect.objectContaining({ method: 'POST', body: expect.any(FormData) })
       );
 
@@ -268,7 +230,7 @@ describe('gerenciasService', () => {
       expect(updated.shortCode).toBe('NewCode01');
       expect(reqSpy).toHaveBeenNthCalledWith(
         3,
-        '/api/v1/tables/tbl-new-1',
+        '/tables/tbl-new-1',
         expect.objectContaining({ method: 'PUT', body: expect.any(FormData) })
       );
     } finally {
@@ -313,7 +275,7 @@ describe('gerenciasService', () => {
       expect(saved.shortCode).toBe('Pr2Yy8k946');
       expect(reqSpy).toHaveBeenNthCalledWith(
         3,
-        '/api/v1/tables/tbl-pr2-global',
+        '/tables/tbl-pr2-global',
         expect.objectContaining({ method: 'PUT', body: expect.any(FormData) })
       );
     } finally {

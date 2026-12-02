@@ -12,6 +12,7 @@ import {
   useGerenciasCatalog,
   useSaveGerenciasMutation,
 } from '../../queries/useRuralidadQueries';
+import { AnalistasAdminTab } from './AnalistasAdminTab';
 import styles from './GerenciasConfigModal.module.css';
 
 const DEFAULT_CATALOG = createDefaultGerenciasCatalog();
@@ -43,6 +44,7 @@ export function GerenciasConfigModal({
 
   const [draftRecords, setDraftRecords] = useState<GerenciaOficioRecord[]>(DEFAULT_CATALOG);
   const [selectedCode, setSelectedCode] = useState(DEFAULT_SEDE_CENTRAL_CODE);
+  const [activeTab, setActiveTab] = useState<'gerencias' | 'analistas'>('gerencias');
   const [filterText, setFilterText] = useState('');
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
@@ -236,6 +238,65 @@ export function GerenciasConfigModal({
           </button>
         </div>
 
+        {canEdit ? (
+          <div
+            role="tablist"
+            aria-label="Secciones de configuración"
+            style={{
+              display: 'flex',
+              gap: 6,
+              padding: '8px 22px',
+              borderBottom: '1px solid var(--ledger-border-soft)',
+              background: 'var(--ledger-paper)',
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'gerencias'}
+              onClick={() => setActiveTab('gerencias')}
+              data-testid="gerencias-tab-btn"
+              style={{
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: '1px solid var(--ledger-border)',
+                background:
+                  activeTab === 'gerencias' ? 'var(--ledger-surface-inset)' : 'transparent',
+                color: 'var(--ledger-ink)',
+                fontWeight: activeTab === 'gerencias' ? 700 : 500,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Gerencias y firmantes
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'analistas'}
+              onClick={() => setActiveTab('analistas')}
+              data-testid="analistas-tab-btn"
+              style={{
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: '1px solid var(--ledger-border)',
+                background:
+                  activeTab === 'analistas' ? 'var(--ledger-surface-inset)' : 'transparent',
+                color: 'var(--ledger-ink)',
+                fontWeight: activeTab === 'analistas' ? 700 : 500,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Analistas registrados
+            </button>
+          </div>
+        ) : null}
+
+        {activeTab === 'analistas' && canEdit ? (
+          <AnalistasAdminTab folderId={folderId} />
+        ) : (
+        <>
         <div className={styles.body}>
           <aside className={styles.sidebar}>
             <div className={styles.searchBox}>
@@ -470,6 +531,8 @@ export function GerenciasConfigModal({
             ) : null}
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

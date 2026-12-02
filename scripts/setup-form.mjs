@@ -58,7 +58,7 @@ async function resolveAuthHeaders() {
     process.exit(1);
   }
 
-  const loginRes = await fetch(`${apiBaseUrl}/api/v1/auth/login`, {
+  const loginRes = await fetch(`${apiBaseUrl}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ username, password }),
@@ -74,7 +74,7 @@ async function resolveAuthHeaders() {
 const authHeaders = await resolveAuthHeaders();
 
 // 1. Verificar si ya existe (idempotencia)
-const checkRes = await fetch(`${apiBaseUrl}/api/v1/forms/${encodeURIComponent(formSlug)}`, {
+const checkRes = await fetch(`${apiBaseUrl}/forms/${encodeURIComponent(formSlug)}`, {
   headers: { ...authHeaders, Accept: 'application/json' },
 });
 
@@ -115,7 +115,7 @@ const payload = buildCreateRuralidadFormPayload({
   title: formTitle,
 });
 
-const createRes = await fetch(`${apiBaseUrl}/api/v1/forms`, {
+const createRes = await fetch(`${apiBaseUrl}/forms`, {
   method: 'POST',
   headers: { ...authHeaders, 'Content-Type': 'application/json', Accept: 'application/json' },
   body: JSON.stringify(payload),

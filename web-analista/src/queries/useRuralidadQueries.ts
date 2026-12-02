@@ -7,6 +7,7 @@ import {
   type RuralidadResolutionPayload,
 } from '@ruralidad/shared';
 import { appEnv } from '../config/env';
+import { authService } from '../services/authService';
 import { gerenciasService } from '../services/gerenciasService';
 import { ruralidadApi } from '../services/ruralidadApi';
 
@@ -27,6 +28,7 @@ export const ruralidadKeys = {
   dptStates: () => ['ruralidad', 'dpt-states'] as const,
   subscription: (formId: string) => ['ruralidad', 'subscription', formId] as const,
   gerencias: (folderId: string) => ['ruralidad', 'gerencias', folderId] as const,
+  collaborators: () => ['ruralidad', 'collaborators'] as const,
 };
 
 export function useRuralidadForm(enabled: boolean) {
@@ -161,6 +163,26 @@ export function useSaveGerenciasMutation(folderId?: string | null) {
       if (folderId) {
         qc.setQueryData(ruralidadKeys.gerencias(folderId), updated);
       }
+    },
+  });
+}
+
+export function useCollaboratorsQuery(enabled = true) {
+  return useQuery({
+    queryKey: ruralidadKeys.collaborators(),
+    queryFn: () => authService.listCollaborators(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useUpdateCollaboratorProfileMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { userId: string; profile: Record<string, unknown> | null }) =>
+      authService.updateUserProfile(params.userId, params.profile),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ruralidadKeys.collaborators() });
     },
   });
 }

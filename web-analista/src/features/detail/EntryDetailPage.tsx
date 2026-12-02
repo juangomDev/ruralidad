@@ -4,16 +4,17 @@ import { ArrowLeft, CheckCircle2, Download, Eye, FileText, Lock, XCircle } from 
 import {
   classifyEntryOficios,
   computeNextOficioNumber,
+  deriveAnalystInitials,
   extractStateCodeFromOficio,
   getIneStateByCode,
   isDuplicateOficio,
+  parseAnalystProfile,
   resolveDefaultOficioStateCode,
   resolveGerenciaForOficio,
   resolveIneStateCode,
   validatePeriodosResolution,
   validateRejectionReason,
   type FieldErrorMap,
-  type OficioDocumentType,
   type OficioRowLike,
   type PeriodoResolucion,
   type PeriodoResolucionDraft,
@@ -30,11 +31,10 @@ import {
   useResolveEntryMutation,
   useRuralidadForm,
 } from '../../queries/useRuralidadQueries';
-import { getAnalystInitialsForUser } from '../../services/analystInitialsStorage';
 import { ApiError } from '../../services/apiClient';
 import { ruralidadApi } from '../../services/ruralidadApi';
 import { GerenciasConfigModal } from '../pdf/GerenciasConfigModal';
-import { OficioPdfModal } from '../pdf/OficioPdfModal';
+import { OficioPdfModal, type PdfViewMode } from '../pdf/OficioPdfModal';
 import { ApplicantCard } from './ApplicantCard';
 import { PeriodsReviewTable } from './PeriodsReviewTable';
 import { ApproveConfirmModal, RejectConfirmModal } from './ResolveConfirmModals';
@@ -59,7 +59,7 @@ export function EntryDetailPage() {
   const [approveModalOpen, setApproveModalOpen] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
-  const [pdfInitialDocType, setPdfInitialDocType] = useState<OficioDocumentType>('RURAL');
+  const [pdfInitialViewMode, setPdfInitialViewMode] = useState<PdfViewMode>('RURAL');
   const [gerenciasOpen, setGerenciasOpen] = useState(false);
   const [gerenciasTargetCode, setGerenciasTargetCode] = useState<string | undefined>(undefined);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -218,8 +218,8 @@ export function EntryDetailPage() {
 
   const oficioClassification = classifyEntryOficios(mergedPeriodos);
 
-  const openPdfModalFor = (docType: OficioDocumentType) => {
-    setPdfInitialDocType(docType);
+  const openPdfModalFor = (mode: PdfViewMode) => {
+    setPdfInitialViewMode(mode);
     setPdfModalOpen(true);
   };
 
@@ -227,11 +227,16 @@ export function EntryDetailPage() {
     if (entry.status !== 'VALID' || !oficioClassification.hasRural) return;
     setDownloadingPdf(true);
     try {
-      const gerencia = resolveGerenciaForOficio(
-        entry.resolutionPayload?.numero_oficio,
-        gerenciasQuery.data?.records
-      );
-      const analistaIniciales = getAnalystInitialsForUser(user?.username);
+      const profile =
+        parseAnalystProfile(entry.resolvedBy?.profile) ||
+        (user?.role === 'COLLABORATOR' ? parseAnalystProfile(user.profile) : null);
+
+      const gerenciaCode =
+        profile?.entityCode || extractStateCodeFromOficio(entry.resolutionPayload?.numero_oficio);
+      const gerencia = resolveGerenciaForOficio(gerenciaCode, gerenciasQuery.data?.records);
+      const analistaIniciales =
+        profile?.initials ||
+        deriveAnalystInitials(entry.resolvedBy?.username || user?.username);
       const pdfInput = buildOficioPdfInput({
         entry,
         gerencia,
@@ -376,48 +381,74 @@ export function EntryDetailPage() {
                 no rural
               </span>
               <div className={styles.pdfActionBtns}>
-                {oficioClassification.hasNoRural ? (
-                  <button
-                    type="button"
-                    className={styles.btn}
-                    onClick={() => openPdfModalFor('NO_RURAL')}
-                    data-testid="open-pdf-norural-btn"
-                  >
-                    <FileText size={15} />
-                    <span>Oficio No Rural</span>
-                  </button>
-                ) : null}
-                {oficioClassification.hasRural ? (
+                {oficioClassification.isMixed ? (
                   <>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnPrimary}`}
+                      onClick={() => openPdfModalFor('BOTH')}
+                      data-testid="open-pdf-both-btn"
+                    >
+                      <Eye size={15} />
+                      <span>Ver ambos oficios (PDF)</span>
+                    </button>
                     <button
                       type="button"
                       className={styles.btn}
                       onClick={() => openPdfModalFor('RURAL')}
                       data-testid="open-pdf-preview-btn"
                     >
-                      <Eye size={15} />
-                      <span>
-                        {oficioClassification.isMixed ? 'Vista previa Rural' : 'Vista previa PDF'}
-                      </span>
+                      <FileText size={15} />
+                      <span>Solo Rural</span>
                     </button>
                     <button
                       type="button"
-                      className={`${styles.btn} ${styles.btnPrimary}`}
-                      disabled={downloadingPdf}
-                      onClick={() => void handleDirectDownloadPdf()}
-                      data-testid="download-pdf-direct-btn"
+                      className={styles.btn}
+                      onClick={() => openPdfModalFor('NO_RURAL')}
+                      data-testid="open-pdf-norural-btn"
                     >
-                      <Download size={15} />
-                      <span>
-                        {downloadingPdf
-                          ? 'Generando PDF...'
-                          : oficioClassification.isMixed
-                            ? 'Descargar Rural'
-                            : 'Descargar PDF'}
-                      </span>
+                      <FileText size={15} />
+                      <span>Solo No Rural</span>
                     </button>
                   </>
-                ) : null}
+                ) : (
+                  <>
+                    {oficioClassification.hasNoRural ? (
+                      <button
+                        type="button"
+                        className={`${styles.btn} ${styles.btnPrimary}`}
+                        onClick={() => openPdfModalFor('NO_RURAL')}
+                        data-testid="open-pdf-norural-btn"
+                      >
+                        <Eye size={15} />
+                        <span>Vista previa Oficio No Rural</span>
+                      </button>
+                    ) : null}
+                    {oficioClassification.hasRural ? (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.btn}
+                          onClick={() => openPdfModalFor('RURAL')}
+                          data-testid="open-pdf-preview-btn"
+                        >
+                          <Eye size={15} />
+                          <span>Vista previa PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.btn} ${styles.btnPrimary}`}
+                          disabled={downloadingPdf}
+                          onClick={() => void handleDirectDownloadPdf()}
+                          data-testid="download-pdf-direct-btn"
+                        >
+                          <Download size={15} />
+                          <span>{downloadingPdf ? 'Generando PDF...' : 'Descargar PDF'}</span>
+                        </button>
+                      </>
+                    ) : null}
+                  </>
+                )}
               </div>
             </div>
           ) : null}
@@ -429,7 +460,7 @@ export function EntryDetailPage() {
           open={pdfModalOpen}
           entry={entry}
           folderId={formQuery.data?.folderId}
-          initialDocType={pdfInitialDocType}
+          initialViewMode={pdfInitialViewMode}
           onClose={() => setPdfModalOpen(false)}
           onOpenGerencias={(code) => {
             setPdfModalOpen(false);

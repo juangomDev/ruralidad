@@ -2,11 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, Building2, FileSpreadsheet, LogOut, Moon, Sun } from 'lucide-react';
+import { parseAnalystProfile } from '@ruralidad/shared';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { AnalystOnboardingModal } from '../features/analistas/AnalystOnboardingModal';
 import { GerenciasConfigModal } from '../features/pdf/GerenciasConfigModal';
-import { useFormSubscription, useRuralidadForm } from '../queries/useRuralidadQueries';
+import {
+  useFormSubscription,
+  useRuralidadForm,
+} from '../queries/useRuralidadQueries';
 import { connectLiveNotifications } from '../services/notificationsStream';
 import styles from './AppShell.module.css';
 
@@ -23,27 +28,35 @@ export function AppShell({ children }: { children: ReactNode }) {
   const folderId = formQuery.data?.folderId;
   const sub = useFormSubscription(formId);
 
+  const canManageGerencias = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const isCollaborator = user?.role === 'COLLABORATOR';
+  const needsAnalystOnboarding = Boolean(isCollaborator && !parseAnalystProfile(user?.profile));
+
   useEffect(() => {
     if (!user) return;
     return connectLiveNotifications({
       onStatusChange: setSseState,
       onNotification: (payload) => {
-        if (payload.type === 'FORM_ENTRY_NEW' || payload.type === 'FORM_ENTRY_RESOLVED') {
-          void qc.invalidateQueries({ queryKey: ['ruralidad', 'entries'] });
-          void qc.invalidateQueries({ queryKey: ['ruralidad', 'search'] });
-          if (payload.resourceId) {
-            void qc.invalidateQueries({ queryKey: ['ruralidad', 'entry', payload.resourceId] });
-          }
-          pushToast(
-            payload.type === 'FORM_ENTRY_NEW'
-              ? 'Nueva solicitud de ruralidad recibida.'
-              : 'Una solicitud de ruralidad fue actualizada.',
-            'info'
-          );
+        if (payload.type !== 'FORM_ENTRY_NEW' && payload.type !== 'FORM_ENTRY_RESOLVED') {
+          return;
         }
+        if (payload.formId && formId && payload.formId !== formId) {
+          return;
+        }
+        void qc.invalidateQueries({ queryKey: ['ruralidad', 'entries'] });
+        void qc.invalidateQueries({ queryKey: ['ruralidad', 'search'] });
+        if (payload.resourceId) {
+          void qc.invalidateQueries({ queryKey: ['ruralidad', 'entry', payload.resourceId] });
+        }
+        pushToast(
+          payload.type === 'FORM_ENTRY_NEW'
+            ? 'Nueva solicitud de ruralidad recibida.'
+            : 'Una solicitud de ruralidad fue actualizada.',
+          'info'
+        );
       },
     });
-  }, [user, qc, pushToast]);
+  }, [user, formId, qc, pushToast]);
 
   const isSubscribed = Boolean(sub.query.data?.subscribed);
 
@@ -90,12 +103,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             ) : null}
 
-            {folderId ? (
+            {folderId && canManageGerencias ? (
               <button
                 type="button"
                 className={styles.iconAction}
                 onClick={() => setGerenciasOpen(true)}
-                title="Configurar firmantes, cargos y pies de página por entidad para el Oficio PDF"
+                title="Configurar gerencias, firmantes y perfiles de analistas"
                 data-testid="open-gerencias-btn"
               >
                 <Building2 size={15} />
@@ -139,12 +152,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className={styles.main}>{children}</main>
 
-      {gerenciasOpen ? (
+      {gerenciasOpen && canManageGerencias ? (
         <GerenciasConfigModal
           open={gerenciasOpen}
           folderId={folderId}
           onClose={() => setGerenciasOpen(false)}
         />
+      ) : null}
+
+      {needsAnalystOnboarding ? (
+        <AnalystOnboardingModal open={needsAnalystOnboarding} />
       ) : null}
     </div>
   );

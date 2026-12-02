@@ -31,7 +31,7 @@ function normalizeName(name: string): string {
 
 /**
  * Servicio HTTP para leer y mantener la tabla JSON `gerencias-oficio.json` en `monolith-backend`
- * dentro de la misma carpeta `solicitudes` (`POST /api/v1/tables` inicial y `PUT /api/v1/tables/:id` Hot-Swap).
+ * dentro de la misma carpeta `solicitudes` (`POST /tables` inicial y `PUT /tables/:id` Hot-Swap).
  */
 export const gerenciasService = {
   async findConfigTable(folderId: string): Promise<TableListItem | null> {
@@ -44,7 +44,7 @@ export const gerenciasService = {
       limit: '20',
     });
 
-    const res = await apiClient.request<ListTablesResponse>(`/api/v1/tables?${qs.toString()}`, {
+    const res = await apiClient.request<ListTablesResponse>(`/tables?${qs.toString()}`, {
       method: 'GET',
     });
     const list = Array.isArray(res?.tables) ? res.tables : [];
@@ -58,7 +58,7 @@ export const gerenciasService = {
     // Respaldo global por shortCode: evita duplicar la tabla si fue subida en otra carpeta distinta a `solicitudes`
     if (targetShortCode) {
       const globalRes = await apiClient
-        .request<ListTablesResponse>('/api/v1/tables?limit=100', { method: 'GET' })
+        .request<ListTablesResponse>('/tables?limit=100', { method: 'GET' })
         .catch(() => null);
       const globalList = Array.isArray(globalRes?.tables) ? globalRes.tables : [];
       return globalList.find((t) => t.shortCode === targetShortCode) ?? null;
@@ -141,8 +141,8 @@ export const gerenciasService = {
     formData.append('file', file);
 
     const endpoint = resolvedTableId
-      ? `/api/v1/tables/${encodeURIComponent(resolvedTableId)}`
-      : '/api/v1/tables';
+      ? `/tables/${encodeURIComponent(resolvedTableId)}`
+      : '/tables';
     const method = resolvedTableId ? 'PUT' : 'POST';
 
     const rawRes = await apiClient.request<

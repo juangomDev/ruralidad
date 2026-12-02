@@ -388,10 +388,11 @@ describe('web-analista: EntryDetailPage (Write-Once)', () => {
     });
 
     renderDetail();
-    const noRuralBtn = await screen.findByTestId('open-pdf-norural-btn');
+    const bothBtn = await screen.findByTestId('open-pdf-both-btn');
+    expect(bothBtn).toHaveTextContent(/Ver ambos oficios/i);
+    const noRuralBtn = screen.getByTestId('open-pdf-norural-btn');
     expect(noRuralBtn).toHaveTextContent(/No Rural/i);
     expect(noRuralBtn).not.toHaveTextContent(/Próximamente/i);
-    expect(screen.getByTestId('download-pdf-direct-btn')).toBeEnabled();
 
     await user.click(noRuralBtn);
     const panel = await screen.findByTestId('pdf-no-rural-population-inputs');

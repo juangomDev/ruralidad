@@ -66,11 +66,8 @@ export async function generateOficioPdfBlobLazy(input: OficioPdfInput): Promise<
   return buildBlob({ ...input, docType, assets });
 }
 
-/** Genera y dispara la descarga del archivo PDF oficial en el navegador. */
-export async function downloadOficioPdfLazy(input: OficioPdfInput): Promise<string> {
-  const docType: OficioDocumentType = input.docType ?? 'RURAL';
-  const blob = await generateOficioPdfBlobLazy({ ...input, docType });
-  const filename = buildOficioPdfFilename(input.numeroOficio, input.solicitanteCedula, docType);
+/** Dispara la descarga de un `Blob` PDF ya generado en el navegador. */
+export function triggerPdfBlobDownload(blob: Blob, filename: string): string {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -78,4 +75,12 @@ export async function downloadOficioPdfLazy(input: OficioPdfInput): Promise<stri
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return filename;
+}
+
+/** Genera y dispara la descarga del archivo PDF oficial en el navegador. */
+export async function downloadOficioPdfLazy(input: OficioPdfInput): Promise<string> {
+  const docType: OficioDocumentType = input.docType ?? 'RURAL';
+  const blob = await generateOficioPdfBlobLazy({ ...input, docType });
+  const filename = buildOficioPdfFilename(input.numeroOficio, input.solicitanteCedula, docType);
+  return triggerPdfBlobDownload(blob, filename);
 }

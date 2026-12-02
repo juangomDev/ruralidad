@@ -5,17 +5,22 @@ import { authService, type AuthUser } from '../services/authService';
 interface AuthContextValue {
   user: AuthUser | null;
   checking: boolean;
-  login: (username: string, password: string, rememberMe?: boolean) => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateOwnProfile: (profile: Record<string, unknown>) => Promise<AuthUser>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(() => sessionStorageAdapter.read()?.user ?? null);
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    sessionStorageAdapter.purgeLegacy();
+    return sessionStorageAdapter.read()?.user ?? null;
+  });
   const [checking, setChecking] = useState<boolean>(() => Boolean(sessionStorageAdapter.read()));
 
   useEffect(() => {
+    sessionStorageAdapter.purgeLegacy();
     const unsub = apiClient.onUnauthorized(() => {
       setUser(null);
     });
@@ -33,8 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, []);
 
-  const login = useCallback(async (username: string, password: string, rememberMe?: boolean) => {
-    const session = await authService.login(username, password, rememberMe);
+  const login = useCallback(async (username: string, password: string) => {
+    const session = await authService.login(username, password);
     setUser(session.user);
   }, []);
 
@@ -43,8 +48,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const updateOwnProfile = useCallback(async (profile: Record<string, unknown>) => {
+    const updated = await authService.updateOwnProfile(profile);
+    setUser(updated);
+    return updated;
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, checking, login, logout }}>
+    <AuthContext.Provider value={{ user, checking, login, logout, updateOwnProfile }}>
       {children}
     </AuthContext.Provider>
   );
