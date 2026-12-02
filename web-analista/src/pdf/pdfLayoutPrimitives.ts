@@ -1,6 +1,6 @@
 import { jsPDF, GState } from 'jspdf';
 import type { OficioDocumentType, PeriodoCombinado } from '@ruralidad/shared';
-import type { OficioPdfAssets } from './pdfAssetsLoader';
+import type { OficioPdfAssets, PdfImageAsset } from './pdfAssetsLoader';
 
 export interface OficioPdfInput {
   docType?: OficioDocumentType;
@@ -162,7 +162,10 @@ export function drawSignatureBlock(
   firmanteNombre: string,
   firmanteCargo: string,
   startY: number,
-  options?: { gapAfterAtentamente?: number; gapAfterNombre?: number }
+  options?: {
+    gapAfterAtentamente?: number;
+    gapAfterNombre?: number;
+  }
 ): number {
   const gapAfterAtentamente = options?.gapAfterAtentamente ?? 65;
   const gapAfterNombre = options?.gapAfterNombre ?? 15;
@@ -177,6 +180,31 @@ export function drawSignatureBlock(
   doc.setFont('helvetica', 'normal').setFontSize(fontPt(9.5));
   doc.text(firmanteCargo, metrics.anchoPagina / 2, y, { align: 'center' });
   return y;
+}
+
+/** Dibuja el sello al final del documento para que quede por encima del contenido existente. */
+export function drawSealOverlays(
+  doc: jsPDF,
+  metrics: OficioPageMetrics,
+  seal: PdfImageAsset | null | undefined,
+  placements: readonly { page: number; centerY: number }[]
+): void {
+  if (!seal) return;
+
+  const sealSize = 120;
+  placements.forEach(({ page, centerY }) => {
+    doc.setPage(page);
+    doc.addImage(
+      seal.data,
+      seal.format,
+      (metrics.anchoPagina - sealSize) / 2 + 80,
+      centerY - sealSize / 1.7,
+      sealSize,
+      sealSize,
+      undefined,
+      'FAST'
+    );
+  });
 }
 
 /** Dibuja el código de archivo (`XX/yy YYYYMMDD`) y las líneas centradas del pie oficial de página. */

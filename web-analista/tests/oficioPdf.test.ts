@@ -86,6 +86,7 @@ describe('buildOficioPdf (motor jsPDF 1:1 con pdf-v2)', () => {
       assets: {
         logo: { data: TEST_JPEG_BYTES, format: 'JPEG' },
         watermark: { data: TEST_PNG_BYTES, format: 'PNG' },
+        seal: { data: TEST_PNG_BYTES, format: 'PNG' },
       },
     });
 
@@ -93,6 +94,7 @@ describe('buildOficioPdf (motor jsPDF 1:1 con pdf-v2)', () => {
     expect(rawText.startsWith('%PDF-')).toBe(true);
     expect(rawText).toContain('/Subtype /Image');
     expect(rawText).toContain('/DCTDecode');
+    expect(rawText).toContain('Arold Santana');
   });
 
   it('pagina de forma segura a 3 o más páginas cuando la tabla supera el límite vertical', () => {

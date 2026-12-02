@@ -11,12 +11,16 @@ export interface PdfImageAsset {
 export interface OficioPdfAssets {
   logo: PdfImageAsset | null;
   watermark: PdfImageAsset | null;
+  seal: PdfImageAsset | null;
 }
+
+export const DEFAULT_INE_SEAL_SHORT_CODE = 'Fatd2otG2D';
 
 export interface OficioPdfAssetsLoaderConfig {
   apiBaseUrl: string;
   logoShortCode: string;
   watermarkShortCode: string;
+  sealShortCode?: string;
   fetcher?: typeof fetch;
 }
 
@@ -65,7 +69,7 @@ async function transcodeToPngDataUrl(bytes: Uint8Array, contentType: string): Pr
 }
 
 /**
- * Crea un cargador con caché en memoria y deduplicación `inFlight` para el logo y marca de agua
+ * Crea un cargador con caché en memoria y deduplicación `inFlight` para los activos institucionales
  * institucionales alojados en `monolith-backend` (`/i/:shortCode`).
  * Usa `cache: 'no-cache'` en la descarga inicial para respetar reemplazos Hot-Swap pese a `immutable`,
  * y nunca cachea fallos de red para permitir recuperación automática en el siguiente intento.
@@ -129,11 +133,12 @@ export function createOficioPdfAssetsLoader(config: OficioPdfAssetsLoaderConfig)
 
   return {
     async load(): Promise<OficioPdfAssets> {
-      const [logo, watermark] = await Promise.all([
+      const [logo, watermark, seal] = await Promise.all([
         loadSingle(config.logoShortCode),
         loadSingle(config.watermarkShortCode),
+        loadSingle(config.sealShortCode ?? DEFAULT_INE_SEAL_SHORT_CODE),
       ]);
-      return { logo, watermark };
+      return { logo, watermark, seal };
     },
   };
 }

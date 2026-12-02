@@ -36,6 +36,9 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
       if (url.endsWith('/i/CvLpgTgBVE')) {
         return binaryResponse(TINY_PNG_BYTES, 'image/png');
       }
+      if (url.endsWith('/i/Fatd2otG2D')) {
+        return binaryResponse(TINY_PNG_BYTES, 'image/png');
+      }
       return new Response('Not found', { status: 404 });
     });
 
@@ -56,12 +59,20 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
       format: 'PNG',
       data: expect.any(Uint8Array),
     });
+    expect(assets.seal).toEqual({
+      format: 'PNG',
+      data: expect.any(Uint8Array),
+    });
     expect(fetcher).toHaveBeenCalledWith(
       'http://divulgacion.ine.gob.ve/api/v1/i/EvhfbFeTqd',
       expect.objectContaining({ method: 'GET', cache: 'no-cache' })
     );
     expect(fetcher).toHaveBeenCalledWith(
       'http://divulgacion.ine.gob.ve/api/v1/i/CvLpgTgBVE',
+      expect.objectContaining({ method: 'GET', cache: 'no-cache' })
+    );
+    expect(fetcher).toHaveBeenCalledWith(
+      'http://divulgacion.ine.gob.ve/api/v1/i/Fatd2otG2D',
       expect.objectContaining({ method: 'GET', cache: 'no-cache' })
     );
   });
@@ -91,12 +102,12 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
     const [a1, a2] = await Promise.all([p1, p2]);
     expect(a1.logo?.format).toBe('JPEG');
     expect(a2.watermark?.format).toBe('PNG');
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
 
     // Tercera llamada lee desde caché sin red
     const a3 = await loader.load();
     expect(a3.logo).toBe(a1.logo);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
   it('no cachea fallos de red y reintenta únicamente el activo que falló en la siguiente generación', async () => {
@@ -122,12 +133,12 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
     const first = await loader.load();
     expect(first.logo).toBeNull();
     expect(first.watermark?.format).toBe('PNG');
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
 
     // Reintento: marca de agua ya está cacheada; solo vuelve a pedir el logo
     const second = await loader.load();
     expect(second.logo?.format).toBe('JPEG');
     expect(second.watermark?.format).toBe('PNG');
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(4);
   });
 });

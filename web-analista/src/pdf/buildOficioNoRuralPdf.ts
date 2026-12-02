@@ -10,6 +10,7 @@ import {
   drawInstitutionalHeader,
   drawOficioHeaderRight,
   drawRecipientBlock,
+  drawSealOverlays,
   drawSignatureBlock,
   fontPt,
   type OficioNoRuralPopulationRow,
@@ -197,7 +198,7 @@ function drawFinalSection(
   startY: number,
   input: OficioPdfInput,
   assets?: Partial<OficioPdfAssets>
-): void {
+): { page: number; centerY: number } {
   const { margen, anchoUtil, altoPagina } = metrics;
   doc.setFont('helvetica', 'normal').setFontSize(fontPt(1));
   const noteLines = doc.splitTextToSize(
@@ -217,8 +218,10 @@ function drawFinalSection(
   doc.text(noteLines, margen, y, { align: 'justify', maxWidth: anchoUtil });
   y += noteLines.length * 9 + 55;
 
+  const signatureGap = 28;
+  const placement = { page: doc.getNumberOfPages(), centerY: y + signatureGap };
   drawSignatureBlock(doc, metrics, input.firmanteNombre, input.firmanteCargo, y, {
-    gapAfterAtentamente: 28,
+    gapAfterAtentamente: signatureGap,
     gapAfterNombre: 10,
   });
 
@@ -227,6 +230,7 @@ function drawFinalSection(
     .map((line) => line.trim())
     .filter(Boolean);
   drawArchiveFooter(doc, metrics, input.codigoReferencia, footerLines);
+  return placement;
 }
 
 /** Genera el Oficio No Rural con los datos demográficos temporales ingresados por el analista. */
@@ -267,7 +271,8 @@ export function buildOficioNoRuralPdfDocument(input: OficioPdfInput): jsPDF {
 
   const preparedRows = prepareRows(doc, metrics, populationRows);
   const tableBottom = drawPopulationTable(doc, metrics, y, preparedRows, assets);
-  drawFinalSection(doc, metrics, tableBottom, input, assets);
+  const sealPlacement = drawFinalSection(doc, metrics, tableBottom, input, assets);
+  drawSealOverlays(doc, metrics, assets?.seal, [sealPlacement]);
 
   return doc;
 }
