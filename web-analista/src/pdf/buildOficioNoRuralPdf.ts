@@ -318,6 +318,21 @@ function drawCertificationParagraph(doc: jsPDF, metrics: OficioPageMetrics, star
   return y;
 }
 
+function formatNoRuralOfficeNumber(numeroOficio: string, fechaEmision: Date | string): string {
+  const rawNumber = numeroOficio.trim() || '01-0000001';
+  const numberWithoutPrefix = rawNumber.replace(/^INE\/\d{4}\//i, '');
+  const date = fechaEmision instanceof Date ? fechaEmision : new Date(fechaEmision);
+  const yearMatch =
+    typeof fechaEmision === 'string' ? /^(\d{4})-\d{2}-\d{2}/.exec(fechaEmision.trim()) : null;
+  const year = yearMatch
+    ? Number(yearMatch[1])
+    : Number.isNaN(date.getTime())
+      ? new Date().getFullYear()
+      : date.getFullYear();
+
+  return `INE/${year}/${numberWithoutPrefix}`;
+}
+
 /**
  * Genera el Oficio No Rural (Certificado de Población Urbana) de 2 páginas independiente del formato Rural:
  * - Página 1: Cintillo institucional, oficio/fecha, destinatario, saludo, párrafo, tabla de 3 líneas,
@@ -332,7 +347,7 @@ export function buildOficioNoRuralPdfDocument(input: OficioPdfInput): jsPDF {
 
   const nombre = input.solicitanteNombre.trim().toUpperCase();
   const cedula = formatCedulaWithDots(input.solicitanteCedula);
-  const numeroOficio = input.numeroOficio.trim() || '01-0000001';
+  const numeroOficio = formatNoRuralOfficeNumber(input.numeroOficio, input.fechaEmision);
   const ciudad = input.ciudad.trim() || 'Caracas';
   const fechaEmision = capitalizeSpanishMonth(formatSpanishLongDate(input.fechaEmision));
   const analistaResponsable = (input.analistaResponsable || '').trim();
