@@ -24,6 +24,7 @@ export interface NoRuralPopulationPanelProps {
   values: Record<string, NoRuralPopulationValues>;
   complete: boolean;
   compact?: boolean;
+  sideBySide?: boolean;
   onChangeValue: (rowId: string, field: 'hombres' | 'mujeres', next: string) => void;
 }
 
@@ -32,11 +33,12 @@ export function NoRuralPopulationPanel({
   values,
   complete,
   compact = false,
+  sideBySide = false,
   onChangeValue,
 }: NoRuralPopulationPanelProps) {
   return (
     <section
-      className={`${styles.populationInputPanel} ${compact ? styles.populationInputCompact : ''}`}
+      className={`${styles.populationInputPanel} ${compact ? styles.populationInputCompact : ''} ${sideBySide ? styles.populationInputSidebar : ''}`}
       aria-labelledby="no-rural-population-title"
       data-testid="pdf-no-rural-population-inputs"
     >

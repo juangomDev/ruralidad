@@ -38,10 +38,12 @@ export function buildNoRuralPopulationRowDescriptors(
       `Municipio ${municipio}`
     );
 
-    const detalleParroquia = [centroPoblado, institucion].filter(Boolean).join(' · ');
+    const parroquiaLines = [`Parroquia ${parroquia}`];
+    if (centroPoblado) parroquiaLines.push(`(${centroPoblado})`);
+    if (institucion) parroquiaLines.push(institucion);
     addRow(
       `parroquia:${normalizedParts([estado, municipio, parroquia, centroPoblado, institucion])}`,
-      `Parroquia ${parroquia}${detalleParroquia ? `\n(${detalleParroquia})` : ''}`
+      parroquiaLines.join('\n')
     );
   }
 

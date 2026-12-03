@@ -66,12 +66,27 @@ describe('web-analista/oficioTemplates', () => {
     expect(getOficioTemplate('NO_RURAL').type).toBe('NO_RURAL');
   });
 
-  it('genera el PDF No Rural con desglose territorial y total calculado', () => {
-    const doc = buildOficioNoRuralPdfDocument(sampleInput());
+  it('genera el PDF No Rural de 2 páginas con sello en ambas páginas, sin marca de agua del Rural, con Analista Responsable y Certificación', () => {
+    const fakePng = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+      ),
+      (c) => c.charCodeAt(0)
+    );
+    const doc = buildOficioNoRuralPdfDocument({
+      ...sampleInput(),
+      analistaResponsable: 'Jennifer Vera',
+      assets: {
+        logo: null,
+        watermark: { data: fakePng, format: 'PNG' },
+        seal: { data: fakePng, format: 'PNG' },
+        noRuralHeader: null,
+      },
+    });
     const bytes = new Uint8Array(doc.output('arraybuffer'));
     const rawText = new TextDecoder('latin1').decode(bytes);
 
-    expect(doc.getNumberOfPages()).toBe(1);
+    expect(doc.getNumberOfPages()).toBe(2);
     expect(rawText.startsWith('%PDF-')).toBe(true);
     expect(rawText).toContain('MARTHA DIAZ');
     expect(rawText).toContain('Río Chico');
@@ -79,6 +94,27 @@ describe('web-analista/oficioTemplates', () => {
     expect(rawText).toContain('Hombres');
     expect(rawText).toContain('Mujeres');
     expect(rawText).toContain('2.330.872');
+    expect(rawText).toContain('Analista Responsable: Jennifer Vera');
+    expect(rawText).toContain('LUIS AMADO IBARRA LOBO');
+    expect(rawText).toContain('6.049.430');
+    expect(rawText).toContain('40.982');
+    // SÍ incrusta el sello en el Oficio No Rural
+    expect(rawText).toContain('/Subtype /Image');
+
+    // Si solo recibe watermark (sin sello ni cintillo), no incrusta la marca de agua del Rural
+    const withoutSealDoc = buildOficioNoRuralPdfDocument({
+      ...sampleInput(),
+      assets: {
+        logo: null,
+        watermark: { data: fakePng, format: 'PNG' },
+        seal: null,
+        noRuralHeader: null,
+      },
+    });
+    const withoutSealText = new TextDecoder('latin1').decode(
+      new Uint8Array(withoutSealDoc.output('arraybuffer'))
+    );
+    expect(withoutSealText).not.toContain('/Subtype /Image');
   });
 
   it('rechaza la generación si faltan los datos temporales de población', () => {
@@ -100,7 +136,7 @@ describe('web-analista/oficioTemplates', () => {
       noRuralPopulationRows: rows,
     });
 
-    expect(doc.getNumberOfPages()).toBeGreaterThan(1);
+    expect(doc.getNumberOfPages()).toBeGreaterThan(2);
     expect(new TextDecoder('latin1').decode(doc.output('arraybuffer'))).toContain(
       'Parroquia 30'
     );

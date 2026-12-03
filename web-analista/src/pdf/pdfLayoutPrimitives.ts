@@ -13,6 +13,7 @@ export interface OficioPdfInput {
   firmanteNombre: string;
   firmanteCargo: string;
   codigoReferencia: string;
+  analistaResponsable?: string;
   piePagina: string;
   periodos: readonly PeriodoCombinado[];
   noRuralPopulationRows?: readonly OficioNoRuralPopulationRow[];
@@ -182,7 +183,7 @@ export function drawSignatureBlock(
   return y;
 }
 
-/** Dibuja el sello al final del documento para que quede por encima del contenido existente. */
+/** Dibuja el sello al final del documento preservando su relación de aspecto real. */
 export function drawSealOverlays(
   doc: jsPDF,
   metrics: OficioPageMetrics,
@@ -191,16 +192,35 @@ export function drawSealOverlays(
 ): void {
   if (!seal) return;
 
-  const sealSize = 120;
+  const maxSealSize = 115;
+  let drawW = maxSealSize;
+  let drawH = maxSealSize;
+
+  try {
+    const props = doc.getImageProperties(seal.data);
+    if (props && props.width > 0 && props.height > 0) {
+      const aspect = props.width / props.height;
+      if (aspect >= 1) {
+        drawW = maxSealSize;
+        drawH = maxSealSize / aspect;
+      } else {
+        drawH = maxSealSize;
+        drawW = maxSealSize * aspect;
+      }
+    }
+  } catch {
+    // Mantiene cuadrado por defecto si no se pueden leer metadatos
+  }
+
   placements.forEach(({ page, centerY }) => {
     doc.setPage(page);
     doc.addImage(
       seal.data,
       seal.format,
-      (metrics.anchoPagina - sealSize) / 2 + 80,
-      centerY - sealSize / 1.7,
-      sealSize,
-      sealSize,
+      (metrics.anchoPagina - drawW) / 2 + 108,
+      centerY - drawH / 2,
+      drawW,
+      drawH,
       undefined,
       'FAST'
     );

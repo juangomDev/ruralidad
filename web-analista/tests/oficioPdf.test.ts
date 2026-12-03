@@ -97,6 +97,31 @@ describe('buildOficioPdf (motor jsPDF 1:1 con pdf-v2)', () => {
     expect(rawText).toContain('Arold Santana');
   });
 
+  it('no incrusta el sello en el Oficio Rural aunque assets.seal esté presente', () => {
+    const bytes = buildOficioPdfBytes({
+      numeroOficio: '01-0000001',
+      ciudad: 'Caracas',
+      fechaEmision: '2026-11-28',
+      fechaSolicitud: '2026-11-20',
+      solicitanteNombre: 'JUAN VERA',
+      solicitanteCedula: 'V-12456987',
+      firmanteNombre: 'Arold Santana',
+      firmanteCargo: 'Gerente de Servicios de Atención al Usuario',
+      codigoReferencia: 'AS/sg 20261128',
+      piePagina: DEFAULT_OFICIO_FOOTER,
+      periodos: samplePeriodos(1),
+      assets: {
+        logo: null,
+        watermark: null,
+        seal: { data: TEST_PNG_BYTES, format: 'PNG' },
+      },
+    });
+
+    const rawText = new TextDecoder('latin1').decode(bytes);
+    expect(rawText.startsWith('%PDF-')).toBe(true);
+    expect(rawText).not.toContain('/Subtype /Image');
+  });
+
   it('pagina de forma segura a 3 o más páginas cuando la tabla supera el límite vertical', () => {
     const doc = buildOficioPdfDocument({
       numeroOficio: '01-0000012',

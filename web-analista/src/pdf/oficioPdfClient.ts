@@ -19,10 +19,18 @@ export function buildOficioPdfInput(params: {
   entry: RuralidadFormEntry;
   gerencia: ResolvedGerenciaOficio;
   analistaIniciales: string;
+  analistaResponsable?: string;
   docType?: OficioDocumentType;
   emissionDate?: Date;
 }): OficioPdfInput {
-  const { entry, gerencia, analistaIniciales, docType, emissionDate = new Date() } = params;
+  const {
+    entry,
+    gerencia,
+    analistaIniciales,
+    analistaResponsable,
+    docType,
+    emissionDate = new Date(),
+  } = params;
   const allPeriodos = entry.mergedPayload?.periodos ?? entry.entryPayload?.periodos ?? [];
   const resolvedDocType = docType ?? classifyEntryOficios(allPeriodos).defaultType;
   const periodos = getPeriodosForOficioType(allPeriodos, resolvedDocType);
@@ -43,6 +51,7 @@ export function buildOficioPdfInput(params: {
       analistaIniciales,
       emissionDate
     ),
+    analistaResponsable: analistaResponsable?.trim() || entry.resolvedBy?.username || '',
     piePagina: gerencia.piePagina,
     periodos,
   };

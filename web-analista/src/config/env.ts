@@ -19,6 +19,7 @@ export interface AnalystAppEnv {
   oficioConfigShortCode: string;
   ineLogoShortCode: string;
   ineWatermarkShortCode: string;
+  ineNoRuralHeaderShortCode: string;
 }
 
 const configuredApiBaseUrl =
@@ -45,5 +46,8 @@ export const appEnv: AnalystAppEnv = {
   ).trim(),
   ineWatermarkShortCode: (
     import.meta.env.VITE_INE_WATERMARK_SHORT_CODE ?? DEFAULT_INE_WATERMARK_SHORT_CODE
+  ).trim(),
+  ineNoRuralHeaderShortCode: (
+    import.meta.env.VITE_INE_NO_RURAL_HEADER_SHORT_CODE ?? 'F5ediNWDmJ'
   ).trim(),
 };

@@ -144,6 +144,9 @@ export function OficioPdfModal({
     analystProfile?.initials ||
     deriveAnalystInitials(entry?.resolvedBy?.username || user?.username);
 
+  const effectiveAnalystFullName =
+    analystProfile?.fullName || entry?.resolvedBy?.username || user?.username || '';
+
   const noRuralPopulationRowDescriptors = useMemo(
     () => buildNoRuralPopulationRowDescriptors(classification.noRuralPeriodos),
     [classification.noRuralPeriodos]
@@ -195,6 +198,7 @@ export function OficioPdfModal({
       entry,
       gerencia: resolvedGerencia,
       analistaIniciales: effectiveAnalystInitials,
+      analistaResponsable: effectiveAnalystFullName,
       docType: 'NO_RURAL',
       emissionDate,
     });
@@ -204,6 +208,7 @@ export function OficioPdfModal({
     classification.hasNoRural,
     resolvedGerencia,
     effectiveAnalystInitials,
+    effectiveAnalystFullName,
     emissionDate,
     noRuralPopulationRows,
   ]);
@@ -328,7 +333,7 @@ export function OficioPdfModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`${styles.dialog} ${isDualMode ? styles.dialogDual : ''}`}>
+      <div className={`${styles.dialog} ${isDualMode || showNoRuralPane ? styles.dialogDual : ''}`}>
         <div className={styles.header}>
           <div>
             <h3 id="oficio-pdf-modal-title" className={styles.title}>
@@ -460,6 +465,7 @@ export function OficioPdfModal({
               label="Oficio No Rural"
               periodsCount={classification.noRuralPeriodos.length}
               isDualMode={isDualMode}
+              sideBySide={!isDualMode}
               loadingData={loadingData}
               blockedMessage={
                 !noRuralPopulationComplete
@@ -476,6 +482,7 @@ export function OficioPdfModal({
                   values={noRuralPopulationValues}
                   complete={noRuralPopulationComplete}
                   compact={isDualMode}
+                  sideBySide={!isDualMode}
                   onChangeValue={handlePopulationValueChange}
                 />
               }

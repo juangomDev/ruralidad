@@ -37,7 +37,7 @@ export class DptClient {
   }
 
   /** Carga los hijos directos de un nodo DPT (Municipios de un Estado o Parroquias de un Municipio). */
-  async getChildren(fatherId: string, signal?: AbortSignal): Promise<DptNode[]> {
+  async getChildren(fatherId: string, _signal?: AbortSignal): Promise<DptNode[]> {
     const key = fatherId.trim() || 'null';
     const cached = this.cache.get(key);
     if (cached) return cached;
@@ -49,10 +49,11 @@ export class DptClient {
 
     const request = (async () => {
       try {
+        // No atar el fetch compartido al AbortSignal de un llamador individual para evitar
+        // que un desmontaje rápido (ej. React.StrictMode) aborte la promesa inFlight de otro montaje.
         const response = await this.fetcher(url, {
           method: 'GET',
           headers: { Accept: 'application/json' },
-          signal,
         });
         if (!response.ok) {
           throw new Error(`Error al consultar catálogo DPT (HTTP ${response.status})`);

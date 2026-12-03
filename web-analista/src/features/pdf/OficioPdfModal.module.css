@@ -573,6 +573,40 @@
   flex-direction: column;
 }
 
+.singlePaneSplit {
+  display: grid;
+  grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
+}
+
+.populationInputSidebar {
+  max-height: none;
+  height: 100%;
+  padding: 16px 18px;
+  border-bottom: none;
+  border-right: 1px solid var(--ledger-border);
+  overflow-y: auto;
+}
+
+.populationInputSidebar .populationInputHeader {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.populationInputSidebar .populationInputHint {
+  text-align: left;
+}
+
+.populationInputSidebar .populationInputTable {
+  min-width: 0;
+  width: 100%;
+}
+
+.populationInputSidebar .populationInputRow {
+  grid-template-columns: minmax(110px, 1.35fr) repeat(2, minmax(72px, 1fr)) minmax(60px, auto);
+  gap: 6px;
+  padding: 7px 4px;
+}
+
 .dualGrid {
   flex: 1;
   min-height: 0;
@@ -635,6 +669,18 @@
 
   .dualPane {
     min-height: 420px;
+  }
+
+  .singlePaneSplit {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .populationInputSidebar {
+    height: auto;
+    max-height: 240px;
+    border-right: none;
+    border-bottom: 1px solid var(--ledger-border);
   }
 }
 

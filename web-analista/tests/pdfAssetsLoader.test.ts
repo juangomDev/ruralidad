@@ -39,6 +39,9 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
       if (url.endsWith('/i/Fatd2otG2D')) {
         return binaryResponse(TINY_PNG_BYTES, 'image/png');
       }
+      if (url.endsWith('/i/F5ediNWDmJ')) {
+        return binaryResponse(TINY_PNG_BYTES, 'image/png');
+      }
       return new Response('Not found', { status: 404 });
     });
 
@@ -60,6 +63,10 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
       data: expect.any(Uint8Array),
     });
     expect(assets.seal).toEqual({
+      format: 'PNG',
+      data: expect.any(Uint8Array),
+    });
+    expect(assets.noRuralHeader).toEqual({
       format: 'PNG',
       data: expect.any(Uint8Array),
     });
@@ -102,12 +109,12 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
     const [a1, a2] = await Promise.all([p1, p2]);
     expect(a1.logo?.format).toBe('JPEG');
     expect(a2.watermark?.format).toBe('PNG');
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(4);
 
     // Tercera llamada lee desde caché sin red
     const a3 = await loader.load();
     expect(a3.logo).toBe(a1.logo);
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
   it('no cachea fallos de red y reintenta únicamente el activo que falló en la siguiente generación', async () => {
@@ -133,12 +140,12 @@ describe('web-analista/pdfAssetsLoader (imágenes remotas /i/:shortCode)', () =>
     const first = await loader.load();
     expect(first.logo).toBeNull();
     expect(first.watermark?.format).toBe('PNG');
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(4);
 
     // Reintento: marca de agua ya está cacheada; solo vuelve a pedir el logo
     const second = await loader.load();
     expect(second.logo?.format).toBe('JPEG');
     expect(second.watermark?.format).toBe('PNG');
-    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(fetcher).toHaveBeenCalledTimes(5);
   });
 });

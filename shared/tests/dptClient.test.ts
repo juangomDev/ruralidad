@@ -122,4 +122,43 @@ describe('shared/dptClient', () => {
     expect(fresh).toEqual([{ id: 'mun-fresh', name: 'Palavecino', code: '1306', father: null }]);
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
+
+  it('no aborta una petición inFlight compartida cuando el primer llamador dispara abort() (React.StrictMode)', async () => {
+    let resolveFetch!: (res: Response) => void;
+    const mockFetch = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((res, rej) => {
+          init?.signal?.addEventListener('abort', () => {
+            rej(new DOMException('signal is aborted without reason', 'AbortError'));
+          });
+          resolveFetch = res;
+        })
+    );
+
+    const client = new DptClient({
+      apiBaseUrl: 'http://divulgacion.ine.gob.ve/api/v1',
+      shortCode: 'LbSczxHwXc',
+      rootId: 'root-id',
+      fetcher: mockFetch as unknown as typeof fetch,
+    });
+
+    const controller1 = new AbortController();
+    const controller2 = new AbortController();
+
+    const p1 = client.getStates(controller1.signal);
+    controller1.abort();
+    const p2 = client.getStates(controller2.signal);
+
+    resolveFetch(
+      new Response(JSON.stringify([{ id: 'est-01', name: 'Distrito Capital', code: '01' }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1).toHaveLength(1);
+    expect(r2).toEqual([{ id: 'est-01', name: 'Distrito Capital', code: '01', father: null }]);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
 });

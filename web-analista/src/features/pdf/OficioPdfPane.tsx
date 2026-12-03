@@ -9,6 +9,7 @@ export interface OficioPdfPaneProps {
   label: string;
   periodsCount: number;
   isDualMode: boolean;
+  sideBySide?: boolean;
   loadingData: boolean;
   blockedMessage?: string | null;
   preview: OficioPdfPreviewState;
@@ -23,6 +24,7 @@ export function OficioPdfPane({
   label,
   periodsCount,
   isDualMode,
+  sideBySide = false,
   loadingData,
   blockedMessage,
   preview,
@@ -32,10 +34,17 @@ export function OficioPdfPane({
   topSlot,
 }: OficioPdfPaneProps) {
   const iframeTestId = isDualMode ? `pdf-preview-iframe-${docType}` : 'pdf-preview-iframe';
+  const useSplitLayout = !isDualMode && sideBySide && Boolean(topSlot);
 
   return (
     <section
-      className={isDualMode ? styles.dualPane : styles.singlePane}
+      className={
+        isDualMode
+          ? styles.dualPane
+          : useSplitLayout
+            ? `${styles.singlePane} ${styles.singlePaneSplit}`
+            : styles.singlePane
+      }
       aria-label={label}
       data-testid={`pdf-pane-${docType}`}
     >

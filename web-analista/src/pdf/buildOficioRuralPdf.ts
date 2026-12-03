@@ -13,7 +13,6 @@ import {
   drawInstitutionalHeader,
   drawOficioHeaderRight,
   drawRecipientBlock,
-  drawSealOverlays,
   drawSignatureBlock,
   fontPt,
   type OficioPageMetrics,
@@ -205,7 +204,6 @@ export function buildOficioRuralPdfDocument(input: OficioPdfInput): jsPDF {
   drawOficioHeaderRight(doc, metrics, numeroOficio, ciudad, fechaEmisionTexto);
 
   let y = drawRecipientBlock(doc, metrics, nombre, cedulaFormateada, 220);
-  const sealPlacements: { page: number; centerY: number }[] = [];
 
   const parrafo1 = `Tengo el agrado de dirigirme a usted, en la oportunidad de dar respuesta a su solicitud de fecha ${fechaSolicitudTexto}, en la cual requiere información sobre los habitantes de los Centros Poblados del país.`;
   const parrafo2 =
@@ -220,7 +218,6 @@ export function buildOficioRuralPdfDocument(input: OficioPdfInput): jsPDF {
   doc.text(lineasP2, margen, y, { align: 'justify', maxWidth: anchoUtil });
   y += lineasP2.length * 15 + 60;
 
-  sealPlacements.push({ page: 1, centerY: y + 65 });
   drawSignatureBlock(doc, metrics, firmanteNombre, firmanteCargo, y);
   drawArchiveFooter(doc, metrics, codigoRef, piePaginaOficial);
 
@@ -261,10 +258,6 @@ export function buildOficioRuralPdfDocument(input: OficioPdfInput): jsPDF {
   ySeccionFinal += 45;
 
   const signatureGap = 50;
-  sealPlacements.push({
-    page: doc.getNumberOfPages(),
-    centerY: ySeccionFinal + signatureGap,
-  });
   drawSignatureBlock(doc, metrics, firmanteNombre, firmanteCargo, ySeccionFinal, {
     gapAfterAtentamente: signatureGap,
     gapAfterNombre: 14,
@@ -273,7 +266,6 @@ export function buildOficioRuralPdfDocument(input: OficioPdfInput): jsPDF {
   doc.setFont('helvetica', 'normal').setFontSize(fontPt(8.5));
   doc.text(codigoRef, margen, altoPagina - 55);
 
-  drawSealOverlays(doc, metrics, input.assets?.seal, sealPlacements);
   return doc;
 }
 

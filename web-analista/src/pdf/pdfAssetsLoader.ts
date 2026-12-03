@@ -12,15 +12,18 @@ export interface OficioPdfAssets {
   logo: PdfImageAsset | null;
   watermark: PdfImageAsset | null;
   seal: PdfImageAsset | null;
+  noRuralHeader?: PdfImageAsset | null;
 }
 
 export const DEFAULT_INE_SEAL_SHORT_CODE = 'Fatd2otG2D';
+export const DEFAULT_INE_NO_RURAL_HEADER_SHORT_CODE = 'F5ediNWDmJ';
 
 export interface OficioPdfAssetsLoaderConfig {
   apiBaseUrl: string;
   logoShortCode: string;
   watermarkShortCode: string;
   sealShortCode?: string;
+  noRuralHeaderShortCode?: string;
   fetcher?: typeof fetch;
 }
 
@@ -133,25 +136,27 @@ export function createOficioPdfAssetsLoader(config: OficioPdfAssetsLoaderConfig)
 
   return {
     async load(): Promise<OficioPdfAssets> {
-      const [logo, watermark, seal] = await Promise.all([
+      const [logo, watermark, seal, noRuralHeader] = await Promise.all([
         loadSingle(config.logoShortCode),
         loadSingle(config.watermarkShortCode),
         loadSingle(config.sealShortCode ?? DEFAULT_INE_SEAL_SHORT_CODE),
+        loadSingle(config.noRuralHeaderShortCode ?? DEFAULT_INE_NO_RURAL_HEADER_SHORT_CODE),
       ]);
-      return { logo, watermark, seal };
+      return { logo, watermark, seal, noRuralHeader };
     },
   };
 }
 
 let defaultLoader: ReturnType<typeof createOficioPdfAssetsLoader> | null = null;
 
-/** Descarga y cachea en sesión el logo (`EvhfbFeTqd`) y marca de agua (`CvLpgTgBVE`) desde `monolith-backend`. */
+/** Descarga y cachea en sesión los activos institucionales desde `monolith-backend`. */
 export function loadOficioPdfAssets(): Promise<OficioPdfAssets> {
   if (!defaultLoader) {
     defaultLoader = createOficioPdfAssetsLoader({
       apiBaseUrl: appEnv.apiBaseUrl,
       logoShortCode: appEnv.ineLogoShortCode,
       watermarkShortCode: appEnv.ineWatermarkShortCode,
+      noRuralHeaderShortCode: appEnv.ineNoRuralHeaderShortCode,
     });
   }
   return defaultLoader.load();
