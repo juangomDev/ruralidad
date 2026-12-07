@@ -89,6 +89,7 @@ describe('web-analista/oficioTemplates', () => {
     expect(doc.getNumberOfPages()).toBe(2);
     expect(rawText.startsWith('%PDF-')).toBe(true);
     expect(rawText).toContain('MARTHA DIAZ');
+    expect(rawText).toContain('INE/2026/15-0039640');
     expect(rawText).toContain('Río Chico');
     expect(rawText).toContain('Estado Miranda');
     expect(rawText).toContain('Hombres');
