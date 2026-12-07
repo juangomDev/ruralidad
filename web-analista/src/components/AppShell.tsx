@@ -1,8 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, Building2, FileSpreadsheet, LogOut, Moon, Sun } from 'lucide-react';
+import {
+  Bell,
+  BellOff,
+  Building2,
+  FilePlus2,
+  Inbox,
+  LogOut,
+  Moon,
+  Sun,
+} from 'lucide-react';
 import { parseAnalystProfile } from '@ruralidad/shared';
+import { appEnv } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -14,6 +24,11 @@ import {
 } from '../queries/useRuralidadQueries';
 import { connectLiveNotifications } from '../services/notificationsStream';
 import styles from './AppShell.module.css';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Bandeja de Solicitudes', icon: Inbox, end: true },
+  { to: '/nueva-solicitud', label: 'Nueva Solicitud', icon: FilePlus2, end: false },
+] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -61,44 +76,50 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isSubscribed = Boolean(sub.query.data?.subscribed);
 
   return (
-    <div>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <Link to="/" className={styles.brand}>
-            <span className={styles.brandMark} aria-hidden="true">
-              <FileSpreadsheet size={18} />
-            </span>
-            <div>
-              <div className={styles.brandTitle}>Registro de Ruralidad</div>
-              <div className={styles.brandSub}>Panel de Analistas · INE</div>
-            </div>
+    <div className={styles.shell}>
+      <header className={styles.instBanner}>
+        <div className={styles.bannerInner}>
+          <Link to="/" className={styles.bannerLogoLink} title="Ir a la Bandeja de Solicitudes">
+            <img
+              src={appEnv.bannerUrl}
+              alt="Ministerio del Poder Popular de Planificación — Instituto Nacional de Estadística"
+              className={styles.bannerImg}
+            />
           </Link>
+        </div>
+      </header>
+
+      <nav className={styles.navBar} aria-label="Navegación principal del panel de ruralidad">
+        <div className={styles.navInner}>
+          <div className={styles.tabsTrack}>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `${styles.tabLink} ${isActive ? styles.tabLinkActive : ''}`
+                  }
+                >
+                  <Icon size={15} strokeWidth={2.1} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </div>
 
           <div className={styles.controls}>
-            <span className={styles.ssePill} title="Estado de alertas en tiempo real (SSE)">
-              <span
-                className={`${styles.sseDot} ${
-                  sseState === 'live'
-                    ? styles.sseDotLive
-                    : sseState === 'connecting'
-                      ? styles.sseDotConnecting
-                      : ''
-                }`}
-              />
-              <span>
-                {sseState === 'live' ? 'En vivo' : sseState === 'connecting' ? 'Conectando...' : 'Sin conexión'}
-              </span>
-            </span>
-
             {formId ? (
               <button
                 type="button"
-                className={styles.iconAction}
+                className={styles.navAction}
                 disabled={sub.toggle.isPending}
                 onClick={() => sub.toggle.mutate(isSubscribed)}
                 title={isSubscribed ? 'Desactivar alertas del formulario' : 'Suscribirme a nuevas solicitudes'}
               >
-                {isSubscribed ? <Bell size={15} /> : <BellOff size={15} />}
+                {isSubscribed ? <Bell size={14} /> : <BellOff size={14} />}
                 <span>{isSubscribed ? 'Alertas activas' : 'Activar alertas'}</span>
               </button>
             ) : null}
@@ -106,12 +127,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             {folderId && canManageGerencias ? (
               <button
                 type="button"
-                className={styles.iconAction}
+                className={styles.navAction}
                 onClick={() => setGerenciasOpen(true)}
                 title="Configurar gerencias, firmantes y perfiles de analistas"
                 data-testid="open-gerencias-btn"
               >
-                <Building2 size={15} />
+                <Building2 size={14} />
                 <span>Gerencias</span>
               </button>
             ) : null}
@@ -138,19 +159,42 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <button
               type="button"
-              className={styles.iconAction}
+              className={styles.navAction}
               onClick={() => {
                 void logout();
               }}
             >
-              <LogOut size={15} />
+              <LogOut size={14} />
               <span>Salir</span>
             </button>
           </div>
         </div>
-      </header>
+      </nav>
 
       <main className={styles.main}>{children}</main>
+
+      <footer className={styles.footer}>
+        <div className={styles.footerInner}>
+          <span className={styles.footerSource}>
+            Fuente: Instituto Nacional de Estadística (INE) · Registro de Ruralidad
+          </span>
+
+          <span className={styles.ssePill} title="Estado de alertas en tiempo real (SSE)">
+            <span
+              className={`${styles.sseDot} ${
+                sseState === 'live'
+                  ? styles.sseDotLive
+                  : sseState === 'connecting'
+                    ? styles.sseDotConnecting
+                    : ''
+              }`}
+            />
+            <span>
+              {sseState === 'live' ? 'En vivo' : sseState === 'connecting' ? 'Conectando...' : 'Sin conexión'}
+            </span>
+          </span>
+        </div>
+      </footer>
 
       {gerenciasOpen && canManageGerencias ? (
         <GerenciasConfigModal

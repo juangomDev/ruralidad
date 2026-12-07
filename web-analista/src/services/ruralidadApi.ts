@@ -2,9 +2,11 @@ import type {
   FormEntryStatus,
   OficioRowLike,
   ResolutionStatus,
+  RuralidadEntryPayload,
   RuralidadFormDefinition,
   RuralidadFormEntry,
   RuralidadResolutionPayload,
+  SubmitEntryResponse,
 } from '@ruralidad/shared';
 import { apiClient } from './apiClient';
 
@@ -189,6 +191,20 @@ export const ruralidadApi = {
     return apiClient.request<RuralidadFormEntry>(
       `/forms/entries/${encodeURIComponent(entryId)}`,
       { method: 'GET' }
+    );
+  },
+
+  async submitPublicEntry(
+    slug: string,
+    payload: RuralidadEntryPayload
+  ): Promise<SubmitEntryResponse> {
+    return apiClient.request<SubmitEntryResponse>(
+      `/public/forms/${encodeURIComponent(slug.trim())}/entries`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        skipAuth: true,
+      }
     );
   },
 

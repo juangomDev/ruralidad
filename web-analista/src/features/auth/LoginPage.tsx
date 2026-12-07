@@ -1,15 +1,26 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { Eye, EyeOff, LogIn, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ApiError } from '../../services/apiClient';
 import styles from './LoginPage.module.css';
 
+function getSafeReturnPath(state: unknown): string {
+  if (!state || typeof state !== 'object') return '/';
+  const from = (state as { from?: unknown }).from;
+  if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && from !== '/login') {
+    return from;
+  }
+  return '/';
+}
+
 export function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, sessionExpiredMessage } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = getSafeReturnPath(location.state);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -18,7 +29,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={returnTo} replace />;
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -32,7 +43,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await login(username, password);
-      navigate('/', { replace: true });
+      navigate(returnTo, { replace: true });
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 429) {
         setError('Demasiados intentos de inicio de sesión. Espere un minuto e intente nuevamente.');
@@ -72,6 +83,12 @@ export function LoginPage() {
               <p className={styles.subtitle}>Acceso exclusivo para analistas INE</p>
             </div>
           </div>
+
+          {sessionExpiredMessage ? (
+            <div className={styles.noticeBox} role="status" data-testid="session-expired-notice">
+              {sessionExpiredMessage}
+            </div>
+          ) : null}
 
           <form className={styles.form} onSubmit={(e) => void handleSubmit(e)} noValidate>
             <div className={styles.field}>

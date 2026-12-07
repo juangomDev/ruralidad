@@ -1,15 +1,222 @@
-.header {
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==========================================================================
+   1. Banner Institucional Oficial (100% ancho, logo grande estilo Dashboard)
+   ========================================================================== */
+.instBanner {
+  background: #ffffff;
+  color: #141821;
+  border-bottom: 1px solid rgba(20, 24, 33, 0.08);
+}
+
+.bannerInner {
+  width: 100%;
+  padding: 10px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.bannerLogoLink {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.bannerImg {
+  height: 64px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* ==========================================================================
+   2. Barra Sticky de Navegación Horizontal (full-width con margen en esquinas)
+   ========================================================================== */
+.navBar {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: var(--ledger-paper);
-  border-bottom: 1px solid var(--ledger-border);
+  background: var(--nav-chrome-bg);
+  border-bottom: 1px solid var(--nav-chrome-border);
 }
 
-.headerInner {
+.navInner {
+  width: 100%;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-height: 46px;
+}
+
+.tabsTrack {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabsTrack::-webkit-scrollbar {
+  display: none;
+}
+
+.tabLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 13px 14px;
+  color: var(--nav-chrome-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color var(--duration-press) var(--ease-out);
+}
+
+.tabLink:first-child {
+  padding-left: 2px;
+}
+
+.tabLink:hover {
+  color: var(--nav-chrome-text);
+}
+
+.tabLink:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -3px;
+  border-radius: var(--radius-sm);
+}
+
+.tabLinkActive {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tabLinkActive::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
+  background: #ffffff;
+}
+
+.tabLinkActive:first-child::after {
+  left: 0;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  flex-wrap: wrap;
+}
+
+.navAction,
+.themeToggle {
+  appearance: none;
+  border: 1px solid var(--nav-chrome-border);
+  background: var(--nav-chrome-surface);
+  color: var(--nav-chrome-text);
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-press) var(--ease-out),
+    color var(--duration-press) var(--ease-out),
+    border-color var(--duration-press) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.themeToggle {
+  width: 32px;
+  padding: 0;
+}
+
+.navAction:hover,
+.themeToggle:hover {
+  background: var(--nav-chrome-surface-hover);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.navAction:active,
+.themeToggle:active {
+  transform: scale(0.97);
+}
+
+.navAction:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.navAction:focus-visible,
+.themeToggle:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.userChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--nav-chrome-surface);
+  border: 1px solid var(--nav-chrome-border);
+  color: var(--nav-chrome-text);
+  font-size: 12.5px;
+}
+
+.userRole {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #93c5fd;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ==========================================================================
+   3. Contenido principal y Pie de Página institucional
+   ========================================================================== */
+.main {
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 12px 24px;
+  padding: 24px;
+}
+
+.footer {
+  margin-top: auto;
+  border-top: 1px solid var(--ledger-border);
+  background: var(--ledger-paper);
+}
+
+.footerInner {
+  width: 100%;
+  padding: 12px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -17,43 +224,10 @@
   flex-wrap: wrap;
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  text-decoration: none;
-  color: var(--ledger-ink);
-}
-
-.brandMark {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: var(--ine-cobalt);
-  color: var(--accent-on-solid);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.brandTitle {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-}
-
-.brandSub {
+.footerSource {
   font-size: 12px;
+  font-weight: 500;
   color: var(--ledger-ink-tertiary);
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .ssePill {
@@ -62,7 +236,7 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--ledger-surface-soft);
   border: 1px solid var(--ledger-border);
@@ -70,8 +244,8 @@
 }
 
 .sseDot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: var(--ledger-ink-muted);
 }
@@ -84,80 +258,16 @@
   background: var(--pending-amber);
 }
 
-.iconAction,
-.themeToggle {
-  appearance: none;
-  border: 1px solid var(--ledger-border);
-  background: var(--ledger-paper);
-  color: var(--ledger-ink-secondary);
-  min-height: 34px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: background-color var(--duration-press) var(--ease-out),
-    color var(--duration-press) var(--ease-out),
-    border-color var(--duration-press) var(--ease-out),
-    transform var(--duration-press) var(--ease-out);
-}
-
-.themeToggle {
-  width: 34px;
-  padding: 0;
-}
-
-.iconAction:hover,
-.themeToggle:hover {
-  background: var(--ledger-surface-soft);
-  color: var(--ledger-ink);
-  border-color: var(--ledger-border-strong);
-}
-
-.iconAction:active,
-.themeToggle:active {
-  transform: scale(0.97);
-}
-
-.iconAction:focus-visible,
-.themeToggle:focus-visible {
-  outline: 2px solid var(--ine-cobalt);
-  outline-offset: 2px;
-}
-
-.userChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--ledger-surface-soft);
-  border: 1px solid var(--ledger-border-soft);
-  font-size: 13px;
-}
-
-.userRole {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ine-cobalt);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.main {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 24px;
-}
-
 @media (max-width: 720px) {
-  .headerInner,
+  .bannerInner,
+  .navInner,
+  .footerInner,
   .main {
     padding-left: 16px;
     padding-right: 16px;
+  }
+
+  .bannerImg {
+    height: 46px;
   }
 }

@@ -74,6 +74,14 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --duration-press: 120ms;
 
+  /* Barra institucional de navegación (paridad visual con Dashboard INE) */
+  --nav-chrome-bg: #162a52;
+  --nav-chrome-border: rgba(255, 255, 255, 0.12);
+  --nav-chrome-surface: rgba(255, 255, 255, 0.08);
+  --nav-chrome-surface-hover: rgba(255, 255, 255, 0.15);
+  --nav-chrome-text: #f2f5fa;
+  --nav-chrome-muted: #9eb0ce;
+
   /* Scrollbar */
   --scrollbar-thumb: rgba(22, 22, 20, 0.18);
   --scrollbar-thumb-hover: rgba(22, 22, 20, 0.32);
@@ -135,6 +143,14 @@
   /* Elevación (anillos limpios en oscuro) */
   --shadow-paper: 0 0 0 1px rgba(242, 240, 235, 0.08);
   --shadow-dialog: 0 0 0 1px rgba(242, 240, 235, 0.12), 0 24px 56px rgba(0, 0, 0, 0.64);
+
+  /* Barra institucional de navegación en modo oscuro */
+  --nav-chrome-bg: #11203d;
+  --nav-chrome-border: rgba(255, 255, 255, 0.1);
+  --nav-chrome-surface: rgba(255, 255, 255, 0.07);
+  --nav-chrome-surface-hover: rgba(255, 255, 255, 0.14);
+  --nav-chrome-text: #f2f5fa;
+  --nav-chrome-muted: #8fa3c4;
 
   /* Scrollbar */
   --scrollbar-thumb: rgba(242, 240, 235, 0.16);

@@ -20,6 +20,7 @@ export interface AnalystAppEnv {
   ineLogoShortCode: string;
   ineWatermarkShortCode: string;
   ineNoRuralHeaderShortCode: string;
+  bannerUrl: string;
 }
 
 const configuredApiBaseUrl =
@@ -49,5 +50,8 @@ export const appEnv: AnalystAppEnv = {
   ).trim(),
   ineNoRuralHeaderShortCode: (
     import.meta.env.VITE_INE_NO_RURAL_HEADER_SHORT_CODE ?? 'F5ediNWDmJ'
+  ).trim(),
+  bannerUrl: (
+    import.meta.env.VITE_BANNER_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/BTLfgJ23Tt'
   ).trim(),
 };

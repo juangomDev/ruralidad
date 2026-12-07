@@ -224,6 +224,17 @@
   color: var(--ledger-ink);
 }
 
+.noticeBox {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--pending-amber-soft);
+  border: 1px solid var(--pending-amber-border);
+  color: var(--pending-amber);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .errorBox {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
